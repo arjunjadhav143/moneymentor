@@ -3,22 +3,282 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<<<<<<< HEAD
 <title>Money Mentor — Client & Investment Management</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
 <link rel="stylesheet" href="style.css" />
+=======
+<title>Folium — Client & Investment Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* ==========================================================
+   TOKENS & THEME
+   ========================================================== */
+:root {
+  --navy: #4169E1; /* Royal Blue */
+  --navy-hover: #284BB0; /* Darker Royal Blue for hover states */
+  --navy-tint: rgba(65, 105, 225, 0.08);
+  --navy-ring: rgba(65, 105, 225, 0.15);
+
+  --bg: #F8FAFC;
+  --white: #FFFFFF;
+  --border: #E2E8F0;
+  --border-light: #F1F5F9;
+
+  --text-900: #0F172A;
+  --text-700: #334155;
+  --text-500: #64748B;
+  --text-400: #94A3B8;
+
+  --green-bg: #ECFDF5;   --green-text: #047857;  --green-ring: rgba(4,120,87,.15);
+  --amber-bg: #FFFBEB;   --amber-text: #B45309;  --amber-ring: rgba(180,83,9,.15);
+  --rose-bg:  #FFF1F2;   --rose-text:  #BE123C;  --rose-ring: rgba(190,18,60,.15);
+  --slate-bg: #F1F5F9;   --slate-text: #64748B;  --slate-ring: rgba(100,116,139,.15);
+  --sky-bg:   #F0F9FF;   --sky-text:   #0369A1;  --sky-ring: rgba(3,105,161,.15);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+
+  --shadow-modal: 0 10px 40px rgba(15, 23, 42, 0.14);
+  --shadow-dropdown: 0 8px 24px rgba(15, 23, 42, 0.10);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--text-900);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; cursor: pointer; }
+input, textarea { font-family: inherit; }
+a { color: inherit; }
+.hidden { display: none !important; }
+
+/* ==========================================================
+   LAYOUT
+   ========================================================== */
+.app-shell { display: flex; height: 100vh; width: 100%; overflow: hidden; }
+.main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.main-content { flex: 1; overflow-y: auto; padding: 24px; }
+
+/* ==========================================================
+   SIDEBAR
+   ========================================================== */
+.sidebar {
+  width: 240px; flex-shrink: 0; background: var(--white); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; transition: width 0.18s ease; position: relative;
+}
+.sidebar.collapsed { width: 68px; }
+.sidebar.collapsed .brand-name, .sidebar.collapsed .sidebar-user-meta, .sidebar.collapsed .nav-label { display: none; }
+.sidebar.collapsed .sidebar-brand, .sidebar.collapsed .nav-item, .sidebar.collapsed .sidebar-user { justify-content: center; padding: 0; }
+
+.sidebar-brand { height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--border-light); flex-shrink: 0; }
+.brand-mark { width: 32px; height: 32px; background: var(--navy); border-radius: var(--radius-md); color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; flex-shrink: 0; }
+.brand-name { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+
+.sidebar-nav { flex: 1; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: var(--radius-md); color: var(--text-500); font-size: 14px; border: none; background: transparent; width: 100%; text-align: left; transition: background 0.12s ease, color 0.12s ease; }
+.nav-item:hover { background: var(--border-light); }
+.nav-item.active { background: var(--slate-bg); color: var(--navy); font-weight: 500; }
+.nav-item svg { flex-shrink: 0; }
+
+.sidebar-footer { border-top: 1px solid var(--border-light); padding: 12px; flex-shrink: 0; }
+.sidebar-user { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
+.sidebar-user-meta { min-width: 0; }
+.sidebar-user-name { font-size: 13.5px; font-weight: 500; color: var(--text-700); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-user-org { font-size: 12px; color: var(--text-400); margin: 1px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.collapse-btn { height: 30px; border: none; border-top: 1px solid var(--border-light); background: var(--white); color: var(--text-400); display: flex; align-items: center; justify-content: center; }
+.collapse-btn:hover { background: var(--border-light); color: var(--text-700); }
+
+/* Mobile sidebar */
+@media (max-width: 860px) {
+  .sidebar { position: fixed; z-index: 60; left: -260px; top: 0; bottom: 0; transition: left 0.2s ease; box-shadow: none; }
+  .sidebar.mobile-open { left: 0; box-shadow: var(--shadow-dropdown); }
+  .collapse-btn, .desktop-only { display: none !important; }
+}
+@media (min-width: 861px) { .mobile-only { display: none !important; } }
+.mobile-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.4); z-index: 55; }
+
+/* ==========================================================
+   TOPBAR
+   ========================================================== */
+.topbar { height: 64px; flex-shrink: 0; background: var(--white); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; gap: 16px; }
+.topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.page-title-header { font-size: 15px; font-weight: 600; color: var(--text-700); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+
+.icon-btn { width: 36px; height: 36px; border-radius: var(--radius-md); border: none; background: transparent; color: var(--text-500); display: flex; align-items: center; justify-content: center; position: relative; }
+.icon-btn:hover { background: var(--border-light); }
+.notif-dot { position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: #E11D48; }
+
+.profile-menu-wrap { position: relative; }
+.profile-btn { display: flex; align-items: center; gap: 8px; border: none; background: transparent; padding: 4px 6px; border-radius: var(--radius-md); color: var(--text-500); }
+.profile-btn:hover { background: var(--border-light); }
+
+.dropdown { position: absolute; right: 0; top: calc(100% + 8px); width: 190px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-dropdown); padding: 4px; z-index: 40; }
+.dropdown-item { display: block; width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; font-size: 13.5px; color: var(--text-700); border-radius: var(--radius-sm); }
+.dropdown-item:hover { background: var(--border-light); }
+.dropdown-divider { height: 1px; background: var(--border-light); margin: 4px 0; }
+
+/* ==========================================================
+   SEARCH / INPUTS / BUTTONS
+   ========================================================== */
+.search-box { position: relative; }
+.search-box .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-400); }
+.search-box input { width: 100%; padding: 8px 12px 8px 32px; font-size: 13.5px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--white); color: var(--text-700); outline: none; }
+.search-box input:focus { border-color: var(--navy); box-shadow: 0 0 0 3px var(--navy-ring); }
+.search-box input::placeholder { color: var(--text-400); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 500; font-size: 13.5px; border-radius: var(--radius-md); border: 1px solid transparent; padding: 9px 15px; transition: background 0.12s ease; white-space: nowrap; }
+.btn-sm { padding: 6px 11px; font-size: 12.5px; }
+.btn-primary { background: var(--navy); color: white; }
+.btn-primary:hover { background: var(--navy-hover); }
+.btn-secondary { background: var(--white); color: var(--text-700); border-color: var(--border); }
+.btn-secondary:hover { background: var(--border-light); }
+.btn-ghost { background: transparent; color: var(--text-500); }
+.btn-ghost:hover { background: var(--border-light); }
+.btn-chip { padding: 8px 13px; font-size: 12.5px; font-weight: 500; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--white); color: var(--text-700); white-space: nowrap; }
+.btn-chip:hover { background: var(--border-light); }
+.btn-chip.active { background: var(--navy); color: white; border-color: var(--navy); }
+
+/* ==========================================================
+   CARDS & GRIDS
+   ========================================================== */
+.page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 24px; }
+.page-header h1 { font-size: 20px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.page-header p { font-size: 13.5px; color: var(--text-500); margin: 4px 0 0; }
+.page-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.card { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.card-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border-light); }
+.card-head h3 { font-size: 13.5px; font-weight: 600; color: var(--text-700); margin: 0; }
+.card-head-meta { font-size: 12px; color: var(--text-400); }
+.card-body-pad { padding: 20px; }
+
+.grid { display: grid; gap: 16px; }
+.grid-4 { grid-template-columns: repeat(4, 1fr); }
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.grid-2 { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 1100px) { .grid-4, .grid-3 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 700px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
+.kpi-card { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.kpi-top { display: flex; align-items: center; justify-content: space-between; }
+.kpi-icon { width: 32px; height: 32px; border-radius: var(--radius-md); background: var(--bg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; color: var(--navy); }
+.kpi-delta { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 500; color: var(--green-text); }
+.kpi-value { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+.kpi-label { font-size: 13px; color: var(--text-500); margin-top: 2px; }
+
+/* ==========================================================
+   TABLES
+   ========================================================== */
+.table-wrap { overflow-x: auto; }
+table.data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.data-table thead tr { border-bottom: 1px solid var(--border-light); text-align: left; }
+table.data-table th { font-weight: 500; font-size: 12px; color: var(--text-400); padding: 12px 12px; white-space: nowrap; }
+table.data-table th:first-child, table.data-table td:first-child { padding-left: 20px; }
+table.data-table th:last-child, table.data-table td:last-child { padding-right: 20px; }
+table.data-table td { padding: 12px; white-space: nowrap; border-bottom: 1px solid var(--border-light); color: var(--text-700); }
+table.data-table tbody tr:last-child td { border-bottom: none; }
+table.data-table tbody tr.row-hover:hover { background: #FAFBFC; cursor: pointer; }
+.th-sort { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--text-400); font-size: 12px; font-weight: 500; padding: 0; }
+.th-sort:hover { color: var(--text-700); }
+
+.cell-name { display: flex; align-items: center; gap: 10px; font-weight: 500; color: var(--text-700); }
+.cell-muted { color: var(--text-500); }
+.cell-link { font-size: 12.5px; font-weight: 500; color: var(--navy); background: none; border: none; }
+.cell-link:hover { text-decoration: underline; }
+
+.table-footer { display: flex; align-items: center; justify-content: space-between; padding: 13px 20px; border-top: 1px solid var(--border-light); font-size: 12.5px; color: var(--text-500); }
+.pager { display: flex; align-items: center; gap: 4px; }
+.pager button { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--white); color: var(--text-500); display: flex; align-items: center; justify-content: center; }
+.pager button:hover:not(:disabled) { background: var(--border-light); }
+.pager button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ==========================================================
+   BADGES & UI ELEMENTS
+   ========================================================== */
+.badge { display: inline-flex; align-items: center; padding: 2.5px 9px; border-radius: var(--radius-sm); font-size: 11.5px; font-weight: 500; border: 1px solid transparent; }
+.badge-Active, .badge-active, .badge-Low { background: var(--green-bg); color: var(--green-text); border-color: var(--green-ring); }
+.badge-Pending, .badge-Medium { background: var(--amber-bg); color: var(--amber-text); border-color: var(--amber-ring); }
+.badge-Inactive, .badge-Paused, .badge-Redeemed, .badge-Unknown { background: var(--slate-bg); color: var(--slate-text); border-color: var(--slate-ring); }
+.badge-Upcoming, .badge-High { background: var(--rose-bg); color: var(--rose-text); border-color: var(--rose-ring); }
+
+.priority-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-500); }
+.priority-dot .dot { width: 6px; height: 6px; border-radius: 50%; }
+.dot-High { background: #F43F5E; } .dot-Medium { background: #F59E0B; } .dot-Low { background: #94A3B8; }
+
+.avatar { border-radius: 50%; background: var(--navy); color: white; display: inline-flex; align-items: center; justify-content: center; font-weight: 500; flex-shrink: 0; }
+.avatar-sm { width: 30px; height: 30px; font-size: 11px; }
+.avatar-md { width: 32px; height: 32px; font-size: 12px; }
+.avatar-table { width: 28px; height: 28px; font-size: 11px; }
+.avatar-lg { width: 56px; height: 56px; font-size: 17px; }
+
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.tab-btn { position: relative; padding: 12px 0; background: none; border: none; font-size: 13.5px; font-weight: 500; color: var(--text-500); white-space: nowrap; }
+.tab-btn:hover { color: var(--text-700); }
+.tab-btn.active { color: var(--navy); }
+.tab-btn.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--navy); border-radius: 2px; }
+
+.empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 64px 24px; }
+.empty-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--bg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; color: var(--text-400); margin-bottom: 16px; }
+.empty-title { font-size: 13.5px; font-weight: 500; color: var(--text-700); margin: 0; }
+.empty-sub { font-size: 13px; color: var(--text-400); margin: 4px 0 0; max-width: 280px; }
+
+.dl { padding: 0 20px; }
+.dl-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border-light); font-size: 13.5px; }
+.dl-row:last-child { border-bottom: none; }
+.dl-key { color: var(--text-400); }
+.dl-val { color: var(--text-700); font-weight: 500; text-align: right; }
+.text-green { color: var(--green-text); }
+.text-rose { color: var(--rose-text); }
+
+.chart-box { height: 260px; padding: 16px 12px 8px; }
+
+/* Modal & Utilities */
+.modal-overlay { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.32); }
+.modal-box { background: var(--white); border-radius: var(--radius-lg); border: 1px solid var(--border); width: 100%; max-width: 420px; box-shadow: var(--shadow-modal); }
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border-light); }
+.modal-head h3 { font-size: 13.5px; font-weight: 600; margin: 0; color: var(--text-700); }
+.modal-close { border: none; background: none; color: var(--text-400); }
+.modal-close:hover { color: var(--text-700); }
+.modal-body { padding: 18px 20px; }
+.modal-foot { padding: 14px 20px; border-top: 1px solid var(--border-light); display: flex; justify-content: flex-end; gap: 8px; }
+
+.toast { position: fixed; bottom: 20px; right: 20px; z-index: 100; background: #0F172A; color: white; font-size: 13.5px; padding: 11px 16px; border-radius: var(--radius-md); display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-modal); animation: toast-in 0.2s ease; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+.mt-1 { margin-top: 4px; } .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; } .mt-4 { margin-top: 16px; }
+.mb-2 { margin-bottom: 8px; } .mb-3 { margin-bottom: 12px; } .mb-4 { margin-bottom: 16px; } .mb-5 { margin-bottom: 20px; }
+.flex { display: flex; } .items-center { align-items: center; } .justify-between { justify-content: space-between; }
+.gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .flex-wrap { flex-wrap: wrap; }
+</style>
+>>>>>>> 936a7e7 (index)
 </head>
 <body>
 
 <div id="app" class="app-shell">
+<<<<<<< HEAD
 
   <!-- Mobile sidebar overlay -->
+=======
+>>>>>>> 936a7e7 (index)
   <div id="mobile-overlay" class="mobile-overlay hidden"></div>
 
   <!-- Sidebar -->
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-brand">
+<<<<<<< HEAD
       <div class="brand-mark">MM</div>
       <span class="brand-name">Money Mentor</span>
     </div>
@@ -35,6 +295,21 @@
       </div>
     </div>
 
+=======
+      <div class="brand-mark">F</div>
+      <span class="brand-name">Folium</span>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="avatar avatar-md">AV</div>
+        <div class="sidebar-user-meta">
+          <p class="sidebar-user-name">Arjun Verma</p>
+          <p class="sidebar-user-org">Nirmal Wealth Advisors</p>
+        </div>
+      </div>
+    </div>
+>>>>>>> 936a7e7 (index)
     <button id="collapse-btn" class="collapse-btn" title="Collapse sidebar">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
     </button>
@@ -60,7 +335,11 @@
         </button>
         <div class="profile-menu-wrap">
           <button id="profile-btn" class="profile-btn">
+<<<<<<< HEAD
             <div class="avatar avatar-sm">AJ</div>
+=======
+            <div class="avatar avatar-sm">AV</div>
+>>>>>>> 936a7e7 (index)
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="desktop-only"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
           <div id="profile-dropdown" class="dropdown hidden">
@@ -72,11 +351,15 @@
         </div>
       </div>
     </header>
+<<<<<<< HEAD
 
+=======
+>>>>>>> 936a7e7 (index)
     <main id="main-content" class="main-content"></main>
   </div>
 </div>
 
+<<<<<<< HEAD
 <!-- Modal root -->
 <div id="modal-root"></div>
 
@@ -86,3 +369,642 @@
 <script src="script.js"></script>
 </body>
 </html>
+=======
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+/* ==========================================================
+   ICONS
+   ========================================================== */
+const ICON_PATHS = {
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+  trending: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline>',
+  refresh: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
+  calendarClock: '<path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"></path><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><circle cx="17" cy="17" r="4"></circle><path d="M17 15.5V17l1 1"></path>',
+  fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line>',
+  barChart: '<line x1="12" y1="20" x2="12" y2="10"></line><line x1="18" y1="20" x2="18" y2="4"></line><line x1="6" y1="20" x2="6" y2="16"></line>',
+  settings: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
+  search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+  chevronDown: '<polyline points="6 9 12 15 18 9"></polyline>',
+  chevronUp: '<polyline points="18 15 12 9 6 15"></polyline>',
+  chevronLeft: '<polyline points="15 18 9 12 15 6"></polyline>',
+  chevronRight: '<polyline points="9 18 15 12 9 6"></polyline>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
+  filter: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>',
+  more: '<circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle><circle cx="5" cy="12" r="1.5"></circle>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+  arrowUpRight: '<line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline>',
+  arrowDownRight: '<line x1="7" y1="7" x2="17" y2="17"></line><polyline points="17 7 17 17 7 17"></polyline>',
+  arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path>',
+  mail: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path><polyline points="22 6 12 13 2 6"></polyline>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+  clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>',
+  folderOpen: '<path d="M6 14l1.5-4.5A2 2 0 0 1 9.4 8H21l-2 8a2 2 0 0 1-2 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v1"></path>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="1"></rect><line x1="9" y1="6" x2="9" y2="6.01"></line><line x1="15" y1="6" x2="15" y2="6.01"></line><line x1="9" y1="10" x2="9" y2="10.01"></line><line x1="15" y1="10" x2="15" y2="10.01"></line><line x1="9" y1="14" x2="9" y2="14.01"></line><line x1="15" y1="14" x2="15" y2="14.01"></line><line x1="10" y1="22" x2="10" y2="18"></line><line x1="14" y1="22" x2="14" y2="18"></line>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
+  palette: '<circle cx="13.5" cy="6.5" r="1.5"></circle><circle cx="17.5" cy="10.5" r="1.5"></circle><circle cx="8.5" cy="7.5" r="1.5"></circle><circle cx="6.5" cy="12.5" r="1.5"></circle><path d="M12 2a10 10 0 1 0 0 20 2.5 2.5 0 0 0 2.5-2.5c0-.65-.25-1.24-.66-1.68A2.5 2.5 0 0 1 16 15h1.5a4.5 4.5 0 0 0 4.5-4.5C22 5.5 17.5 2 12 2z"></path>',
+  userCog: '<circle cx="8" cy="7" r="4"></circle><path d="M2 21v-2a4 4 0 0 1 4-4h4"></path><circle cx="18" cy="17" r="3"></circle><path d="M18 14v.5M18 19.5v.5M15.5 17H15M21 17h-.5M16.3 15.3l.35.35M19.35 18.35l.35.35M16.3 18.7l.35-.35M19.35 15.65l.35-.35"></path>',
+  bellRing: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>',
+  edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"></path>',
+  wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4z"></path>',
+  pieChart: '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path>',
+  alertCircle: '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>',
+  creditCard: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>',
+  mapPin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle>'
+};
+function icon(name, size = 16, extraAttrs = "") {
+  const inner = ICON_PATHS[name] || "";
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extraAttrs}>${inner}</svg>`;
+}
+
+/* ==========================================================
+   DATA TRANSFORMATION LAYER
+   (Simulates processing the CSV file "Customer_financial_profiles.csv")
+   ========================================================== */
+
+class DataTransformer {
+  static firstNamesM = ["Rahul", "Amit", "Vikram", "Rohan", "Karan", "Suresh", "Arjun", "Rajesh", "Sanjay", "Anil", "Manoj", "Prakash", "Deepak", "Sunil", "Nitin"];
+  static firstNamesF = ["Priya", "Sneha", "Neha", "Ananya", "Divya", "Kavita", "Meera", "Pooja", "Aarti", "Sunita", "Anita", "Geeta", "Rekha", "Smita"];
+  static lastNames = ["Sharma", "Patil", "Kulkarni", "Jadhav", "Deshmukh", "Kale", "Joshi", "Bhosale", "Mehta", "Nair", "Rao", "Iyer", "Singh", "Das", "Verma", "Chauhan"];
+  
+  static cities = ["Mumbai", "Pune", "Bangalore", "Delhi", "Chennai", "Hyderabad", "Ahmedabad", "Kolkata", "Surat", "Jaipur"];
+  static funds = ["HDFC Flexi Cap Fund", "SBI Bluechip Fund", "Axis Small Cap Fund", "ICICI Pru Technology Fund", "Mirae Asset Large Cap Fund", "Parag Parikh Flexi Cap Fund", "Kotak Emerging Equity Fund", "Nippon India Growth Fund", "UTI Nifty Index Fund", "Quant Active Fund"];
+
+  static generateMockClients(count = 250) {
+    const clients = [];
+    
+    for (let i = 0; i < count; i++) {
+      // Base mock logic derived from requested CSV schema transformation
+      const clientId = `CLT${10000 + i}`;
+      const gender = Math.random() > 0.4 ? 'Male' : 'Female';
+      const fName = gender === 'Male' 
+        ? this.firstNamesM[Math.floor(Math.random() * this.firstNamesM.length)]
+        : this.firstNamesF[Math.floor(Math.random() * this.firstNamesF.length)];
+      const lName = this.lastNames[Math.floor(Math.random() * this.lastNames.length)];
+      const name = `${fName} ${lName}`;
+      
+      const age = Math.floor(Math.random() * (65 - 25 + 1)) + 25;
+      const birthYear = 2026 - age;
+      const dob = `${Math.floor(Math.random() * 28) + 1} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Math.floor(Math.random()*12)]} ${birthYear}`;
+      
+      const city = this.cities[Math.floor(Math.random() * this.cities.length)];
+      const address = `${Math.floor(Math.random() * 900) + 100}, Sector ${Math.floor(Math.random() * 10) + 1}, ${city}, India`;
+      
+      const yearlyIncome = (Math.floor(Math.random() * 40) + 5) * 100000; // 5L to 45L
+      const perCapitaIncome = Math.round(yearlyIncome / (Math.floor(Math.random() * 4) + 1));
+      const totalDebt = Math.random() > 0.3 ? (Math.floor(Math.random() * 20) * 50000) : 0;
+      const creditScore = Math.floor(Math.random() * (850 - 600 + 1)) + 600;
+      const numCreditCards = Math.floor(Math.random() * 5);
+      
+      // Transaction aggregation simulation
+      const numTxns = Math.floor(Math.random() * 150) + 10;
+      const avgTxnAmount = Math.floor(Math.random() * 4000) + 500;
+      const totalTxnAmount = numTxns * avgTxnAmount;
+      const lastTxnDate = `${Math.floor(Math.random() * 28) + 1} Aug 2026`;
+      
+      // Mutual Fund mock generation
+      const totalInvestment = (Math.floor(Math.random() * 20) + 1) * 100000;
+      const aum = totalInvestment * (1 + (Math.random() * 0.4 - 0.1)); // -10% to +30% return
+      const sip = Math.random() > 0.4 ? (Math.floor(Math.random() * 5) + 1) * 5000 : 0;
+      
+      let status = "Active";
+      let sipStatus = sip > 0 ? "Active" : "Inactive";
+      if (Math.random() > 0.8) sipStatus = "Paused";
+      if (Math.random() > 0.9) { status = "Inactive"; sipStatus = "Inactive"; }
+
+      clients.push({
+        id: clientId,
+        name: name,
+        email: `${fName.toLowerCase()}.${lName.toLowerCase()}${Math.floor(Math.random()*100)}@gmail.com`,
+        phone: `+91 9${Math.floor(Math.random() * 800000000) + 100000000}`,
+        gender: gender,
+        dob: dob,
+        age: age,
+        address: address,
+        yearlyIncome: yearlyIncome,
+        perCapitaIncome: perCapitaIncome,
+        totalDebt: totalDebt,
+        creditScore: creditScore,
+        numCreditCards: numCreditCards,
+        transactionStats: {
+          totalCount: numTxns,
+          totalAmount: totalTxnAmount,
+          avgAmount: avgTxnAmount,
+          lastDate: lastTxnDate,
+          primaryCity: city
+        },
+        pan: `[MASKED]-${String(Math.floor(Math.random() * 9000) + 1000)}`,
+        joiningDate: `12 ${['Jan','Mar','Jun','Sep'][Math.floor(Math.random()*4)]} 202${Math.floor(Math.random()*4)+1}`,
+        kycStatus: Math.random() > 0.1 ? "Verified" : "Pending",
+        riskProfile: creditScore > 750 ? "Aggressive" : creditScore > 650 ? "Moderate" : "Conservative",
+        totalInvestment: totalInvestment,
+        aum: aum,
+        sip: sip,
+        status: status,
+        sipStatus: sipStatus,
+        lastContact: `${Math.floor(Math.random() * 10) + 1} days ago`
+      });
+    }
+    return clients;
+  }
+
+  static generateMockInvestmentsAndSIPs(clients) {
+    const investments = [];
+    const sips = [];
+    
+    clients.forEach((c, i) => {
+      // Generate 0 to 3 investments per client
+      const numInvs = Math.random() > 0.2 ? Math.floor(Math.random() * 3) + 1 : 0;
+      let remainingInv = c.totalInvestment;
+      let remainingAum = c.aum;
+      
+      for(let j=0; j<numInvs; j++) {
+        const portion = j === numInvs - 1 ? 1 : Math.random() * 0.5 + 0.1;
+        const invAmt = remainingInv * portion;
+        const aumAmt = remainingAum * portion;
+        remainingInv -= invAmt;
+        remainingAum -= aumAmt;
+        
+        investments.push({
+          id: `inv-${c.id}-${j}`,
+          clientId: c.id,
+          client: c.name,
+          fund: this.funds[Math.floor(Math.random() * this.funds.length)],
+          folio: `FO${Math.floor(Math.random() * 90000) + 10000}`,
+          amount: Math.round(invAmt),
+          currentValue: Math.round(aumAmt),
+          date: `14 ${['Jan','Feb','Mar','Apr','May'][Math.floor(Math.random()*5)]} 202${Math.floor(Math.random()*3)+1}`,
+          status: c.status === "Inactive" ? "Redeemed" : "Active"
+        });
+      }
+
+      if (c.sip > 0) {
+        sips.push({
+          id: `sip-${c.id}`,
+          clientId: c.id,
+          client: c.name,
+          fund: this.funds[Math.floor(Math.random() * this.funds.length)],
+          amount: c.sip,
+          sipDate: `${Math.floor(Math.random() * 28) + 1}th of month`,
+          frequency: "Monthly",
+          nextDate: `${Math.floor(Math.random() * 20) + 10} Sep 2026`,
+          status: c.sipStatus
+        });
+      }
+    });
+    
+    return { investments, sips };
+  }
+}
+
+// Generate the data layer
+const CLIENTS = DataTransformer.generateMockClients(250);
+const { investments: INVESTMENTS, sips: SIPS } = DataTransformer.generateMockInvestmentsAndSIPs(CLIENTS);
+
+const FOLLOWUPS = [
+  { id: "f1", client: CLIENTS[0].name, clientId: CLIENTS[0].id, reason: "Portfolio Review", when: "Today, 4:00 PM", bucket: "today", priority: "High" },
+  { id: "f2", client: CLIENTS[1].name, clientId: CLIENTS[1].id, reason: "SIP Renewal Discussion", when: "Today, 6:30 PM", bucket: "today", priority: "Medium" },
+  { id: "f3", client: CLIENTS[2].name, clientId: CLIENTS[2].id, reason: "New Fund Recommendation", when: "Tomorrow, 11:00 AM", bucket: "upcoming", priority: "Medium" },
+  { id: "f4", client: CLIENTS[3].name, clientId: CLIENTS[3].id, reason: "KYC Document Pending", when: "12 Sep, 2:00 PM", bucket: "upcoming", priority: "Low" },
+  { id: "f5", client: CLIENTS[4].name, clientId: CLIENTS[4].id, reason: "SIP Activation Follow-up", when: "3 Sep, 10:00 AM", bucket: "overdue", priority: "High" },
+];
+
+const DOCUMENTS = {
+  "KYC Documents": [
+    { name: "PAN_Card.pdf", client: CLIENTS[0].name, date: "10 Jan 2023", type: "PDF" },
+    { name: "Aadhaar.pdf", client: CLIENTS[1].name, date: "22 Feb 2023", type: "PDF" },
+  ],
+  "Investment Statements": [
+    { name: "Q2_Statement.pdf", client: CLIENTS[2].name, date: "01 Jul 2023", type: "PDF" },
+  ],
+};
+
+const REPORTS = [
+  { title: "Client Growth Report", desc: "Track new client acquisition and retention trends over time.", range: "Last 12 months" },
+  { title: "AUM Report", desc: "Detailed breakdown of assets under management across all clients.", range: "Last quarter" },
+  { title: "SIP Summary", desc: "Overview of active, paused and upcoming SIP contributions.", range: "This month" },
+];
+
+const AUM_GROWTH = [["Mar", 3.1], ["Apr", 3.35], ["May", 3.52], ["Jun", 3.74], ["Jul", 3.95], ["Aug", 4.1], ["Sep", 4.28]];
+const CLIENT_GROWTH = [["Mar", 198], ["Apr", 208], ["May", 215], ["Jun", 226], ["Jul", 234], ["Aug", 241], ["Sep", 248]];
+
+const TEAM = [
+  { name: "Arjun Verma", role: "Owner", email: "arjun@niramalwealth.com" },
+  { name: "Meera Iyer", role: "Advisor", email: "meera@niramalwealth.com" },
+];
+
+const NAV_ITEMS = [
+  { key: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { key: "clients", label: "Clients", icon: "users" },
+  { key: "investments", label: "Investments", icon: "trending" },
+  { key: "sips", label: "SIP Management", icon: "refresh" },
+  { key: "followups", label: "Follow-ups", icon: "calendarClock" },
+  { key: "documents", label: "Documents", icon: "fileText" },
+  { key: "reports", label: "Reports", icon: "barChart" },
+  { key: "settings", label: "Settings", icon: "settings" },
+];
+
+const PAGE_TITLES = {
+  dashboard: "Dashboard", clients: "Clients", clientProfile: "Client Profile",
+  investments: "Investments", sips: "SIP Management", followups: "Follow-ups",
+  documents: "Documents", reports: "Reports", settings: "Settings",
+};
+
+/* ==========================================================
+   HELPERS & STATE
+   ========================================================== */
+const formatINR = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+const initials = (name) => name.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
+function avatarHTML(name, sizeClass = "avatar-table") { return `<div class="avatar ${sizeClass}">${initials(name)}</div>`; }
+function badgeHTML(status) { return `<span class="badge badge-${status}">${status}</span>`; }
+function refocusInput(id) { const el = document.getElementById(id); if (el) { el.focus(); const v = el.value; el.setSelectionRange(v.length, v.length); } }
+function priorityHTML(p) { return `<span class="priority-dot"><span class="dot dot-${p}"></span>${p}</span>`; }
+
+const state = {
+  page: "dashboard",
+  selectedClientId: null,
+  sidebarCollapsed: false,
+  mobileOpen: false,
+  clientProfileTab: "Overview",
+  settingsTab: "Organization",
+  documentsFolder: "KYC Documents",
+  clients: { query: "", statusFilter: "All", sortKey: null, sortDir: "asc", page: 1, pageSize: 8 },
+  investments: { query: "", statusFilter: "All", page: 1, pageSize: 10 },
+  sips: { filter: "All", page: 1, pageSize: 10 },
+  followups: { bucket: "today", items: JSON.parse(JSON.stringify(FOLLOWUPS)) },
+  documents: { query: "" },
+};
+
+let chartInstances = [];
+
+function showToast(message) {
+  const root = document.getElementById("toast-root"); root.innerHTML = "";
+  const el = document.createElement("div"); el.className = "toast";
+  el.innerHTML = `${icon("checkCircle", 15)}<span>${escapeHtml(message)}</span>`;
+  root.appendChild(el); setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 2600);
+}
+
+function openModal({ title, bodyHtml, footerHtml, onMount }) {
+  const root = document.getElementById("modal-root");
+  root.innerHTML = `<div class="modal-overlay" id="modal-overlay"><div class="modal-box"><div class="modal-head"><h3>${escapeHtml(title)}</h3><button class="modal-close" id="modal-close-btn">${icon("x", 16)}</button></div><div class="modal-body">${bodyHtml}</div>${footerHtml ? `<div class="modal-foot">${footerHtml}</div>` : ""}</div></div>`;
+  document.getElementById("modal-overlay").addEventListener("click", (e) => { if (e.target.id === "modal-overlay") closeModal(); });
+  document.getElementById("modal-close-btn").addEventListener("click", closeModal);
+  if (onMount) onMount(root);
+}
+function closeModal() { document.getElementById("modal-root").innerHTML = ""; }
+
+function pageHeader(title, subtitle, actionsHtml = "") { return `<div class="page-header"><div><h1>${escapeHtml(title)}</h1>${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ""}</div>${actionsHtml ? `<div class="page-header-actions">${actionsHtml}</div>` : ""}</div>`; }
+function kpiCard(iconName, label, value, delta, positive = true) { return `<div class="kpi-card"><div class="kpi-top"><div class="kpi-icon">${icon(iconName, 16)}</div>${delta ? `<span class="kpi-delta" style="${positive ? "" : "color:var(--rose-text)"}">${icon(positive ? "arrowUpRight" : "arrowDownRight", 13)}${escapeHtml(delta)}</span>` : ""}</div><div><div class="kpi-value">${value}</div><div class="kpi-label">${escapeHtml(label)}</div></div></div>`; }
+function card(innerHtml, { title = null, headMeta = "", className = "" } = {}) { return `<div class="card ${className}">${title ? `<div class="card-head"><h3>${escapeHtml(title)}</h3>${headMeta ? `<span class="card-head-meta">${headMeta}</span>` : ""}</div>` : ""}${innerHtml}</div>`; }
+function emptyState(iconName, title, subtitle = "", actionHtml = "") { return `<div class="empty-state"><div class="empty-icon">${icon(iconName, 20)}</div><p class="empty-title">${escapeHtml(title)}</p>${subtitle ? `<p class="empty-sub">${escapeHtml(subtitle)}</p>` : ""}${actionHtml}</div>`; }
+
+/* ==========================================================
+   NAVIGATION
+   ========================================================== */
+function renderSidebarNav() {
+  const nav = document.getElementById("sidebar-nav");
+  nav.innerHTML = NAV_ITEMS.map((item) => {
+    const isActive = state.page === item.key || (state.page === "clientProfile" && item.key === "clients");
+    return `<button class="nav-item ${isActive ? "active" : ""}" data-nav="${item.key}" title="${escapeHtml(item.label)}">${icon(item.icon, 17)}<span class="nav-label">${escapeHtml(item.label)}</span></button>`;
+  }).join("");
+  nav.querySelectorAll("[data-nav]").forEach((btn) => {
+    btn.addEventListener("click", () => { navigate(btn.getAttribute("data-nav")); state.mobileOpen = false; syncSidebarMobile(); });
+  });
+}
+function syncSidebarMobile() {
+  document.getElementById("sidebar").classList.toggle("mobile-open", state.mobileOpen);
+  document.getElementById("mobile-overlay").classList.toggle("hidden", !state.mobileOpen);
+}
+function initChrome() {
+  renderSidebarNav();
+  document.getElementById("collapse-btn").addEventListener("click", () => {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    document.getElementById("sidebar").classList.toggle("collapsed", state.sidebarCollapsed);
+    const collapseIcon = document.querySelector("#collapse-btn svg polyline");
+    collapseIcon.setAttribute("points", state.sidebarCollapsed ? "9 18 15 12 9 6" : "15 18 9 12 15 6");
+  });
+  document.getElementById("menu-btn").addEventListener("click", () => { state.mobileOpen = true; syncSidebarMobile(); });
+  document.getElementById("mobile-overlay").addEventListener("click", () => { state.mobileOpen = false; syncSidebarMobile(); });
+  document.getElementById("notif-btn").addEventListener("click", () => showToast("You're all caught up"));
+  document.getElementById("profile-btn").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("profile-dropdown").classList.toggle("hidden"); });
+  document.addEventListener("click", () => document.getElementById("profile-dropdown").classList.add("hidden"));
+}
+function navigate(page, params = {}) {
+  state.page = page; if (params.clientId) state.selectedClientId = params.clientId;
+  document.getElementById("page-title").textContent = PAGE_TITLES[page];
+  renderSidebarNav(); renderPage();
+}
+
+/* ==========================================================
+   VIEWS
+   ========================================================== */
+function renderDashboard() {
+  const recent = CLIENTS.slice(0, 5);
+  const upcoming = state.followups.items.filter(f => f.bucket === "today" || f.bucket === "upcoming").slice(0, 4);
+
+  return `
+    <div class="mb-5">
+      <h1 style="font-size:20px;font-weight:600;margin:0;letter-spacing:-0.01em;">Good morning, Arjun</h1>
+      <p style="font-size:13.5px;color:var(--text-500);margin:4px 0 0;">Here's an overview of your business.</p>
+    </div>
+    <div class="grid grid-4 mb-4">
+      ${kpiCard("users", "Total Clients", "250", "4.2%")}
+      ${kpiCard("wallet", "Total AUM", "₹4.28 Cr", "6.8%")}
+      ${kpiCard("refresh", "Active SIPs", "184", "2.1%")}
+      ${kpiCard("trending", "Monthly SIP", "₹12.85 L", "1.4%")}
+    </div>
+    <div class="grid grid-2 mb-4">
+      ${card(`<div class="chart-box"><canvas id="aum-chart"></canvas></div>`, { title: "AUM Growth", headMeta: "Last 7 months" })}
+      ${card(`<div class="chart-box"><canvas id="client-chart"></canvas></div>`, { title: "Client Growth", headMeta: "Last 7 months" })}
+    </div>
+    <div class="grid" style="grid-template-columns: 2fr 1fr;">
+      ${card(`
+        <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Client</th><th>Investment</th><th>AUM</th><th>SIP</th><th>Status</th><th></th></tr></thead>
+            <tbody>${recent.map(c => `<tr class="row-hover" data-goto-client="${c.id}">
+                  <td><div class="cell-name">${avatarHTML(c.name)}<span>${escapeHtml(c.name)}</span></div></td>
+                  <td class="cell-muted">${formatINR(c.totalInvestment)}</td>
+                  <td class="cell-muted">${formatINR(c.aum)}</td>
+                  <td class="cell-muted">${formatINR(c.sip)}</td>
+                  <td>${badgeHTML(c.status)}</td>
+                  <td style="text-align:right;"><button class="cell-link" data-goto-client="${c.id}">View</button></td>
+                </tr>`).join("")}</tbody>
+          </table></div>`, { title: "Recent Clients", headMeta: `<button class="cell-link" data-nav="clients">View all</button>` })}
+
+      ${card(`<div>${upcoming.map(f => `
+            <div style="padding:12px 20px;border-bottom:1px solid var(--border-light);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+              <div><p style="font-size:13.5px;font-weight:500;color:var(--text-700);margin:0;">${escapeHtml(f.client)}</p>
+                <p style="font-size:12.5px;color:var(--text-400);margin:2px 0 0;">${escapeHtml(f.reason)}</p>
+                <p style="font-size:12.5px;color:var(--text-400);margin:6px 0 0;display:flex;align-items:center;gap:5px;">${icon("clock", 11)}${escapeHtml(f.when)}</p>
+              </div>${priorityHTML(f.priority)}
+            </div>`).join("")}</div>`, { title: "Upcoming Follow-ups", headMeta: `${upcoming.length} pending` })}
+    </div>`;
+}
+
+function mountDashboardCharts() {
+  if (typeof Chart === 'undefined') {
+    console.warn("Chart.js is not loaded yet. Charts will be skipped.");
+    return;
+  }
+  
+  const royalBlue = "#4169E1"; destroyCharts();
+  const aumCtx = document.getElementById("aum-chart");
+  if (aumCtx) {
+    chartInstances.push(new Chart(aumCtx, { type: "line",
+      data: { labels: AUM_GROWTH.map(d => d[0]), datasets: [{ data: AUM_GROWTH.map(d => d[1]), borderColor: royalBlue, borderWidth: 2, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, fill: true, backgroundColor: (ctx) => { const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, "rgba(65, 105, 225, 0.14)"); g.addColorStop(1, "rgba(65, 105, 225, 0)"); return g; }, }] },
+      options: chartOptions((v) => `₹${v} Cr`),
+    }));
+  }
+  const clientCtx = document.getElementById("client-chart");
+  if (clientCtx) {
+    chartInstances.push(new Chart(clientCtx, { type: "line",
+      data: { labels: CLIENT_GROWTH.map(d => d[0]), datasets: [{ data: CLIENT_GROWTH.map(d => d[1]), borderColor: royalBlue, borderWidth: 2, tension: 0.35, pointRadius: 3, pointBackgroundColor: royalBlue, pointHoverRadius: 5, fill: false }] },
+      options: chartOptions((v) => v),
+    }));
+  }
+}
+function chartOptions(yFormat) { return { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => yFormat(c.raw) } } }, scales: { x: { grid: { display: false }, ticks: { color: "#94A3B8", font: { size: 11.5 } } }, y: { grid: { color: "#EEF1F5" }, ticks: { color: "#94A3B8", font: { size: 11.5 }, callback: (v) => yFormat(v) } } } }; }
+function destroyCharts() { chartInstances.forEach((c) => c.destroy()); chartInstances = []; }
+
+/* --- Clients --- */
+function renderClients() {
+  const s = state.clients;
+  let filtered = CLIENTS.filter((c) => (s.statusFilter === "All" || c.status === s.statusFilter) && (c.name.toLowerCase().includes(s.query.toLowerCase()) || c.email.toLowerCase().includes(s.query.toLowerCase())));
+  if (s.sortKey) {
+    filtered.sort((a, b) => {
+      let va = a[s.sortKey], vb = b[s.sortKey];
+      if (typeof va === "number") return s.sortDir === "asc" ? va - vb : vb - va;
+      return s.sortDir === "asc" ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+    });
+  }
+  const totalPages = Math.max(1, Math.ceil(filtered.length / s.pageSize));
+  if (s.page > totalPages) s.page = totalPages;
+  const paged = filtered.slice((s.page - 1) * s.pageSize, s.page * s.pageSize);
+  const sortArrow = (key) => s.sortKey === key ? icon(s.sortDir === "asc" ? "chevronUp" : "chevronDown", 12) : "";
+
+  return `
+    ${pageHeader("Clients", "Manage and organize your client information.", `<button class="btn btn-primary" id="add-client-btn">${icon("plus", 15)} Add Client</button>`)}
+    <div class="flex flex-wrap gap-2 mb-4" style="align-items:center;">
+      <div class="search-box" style="width:280px;">${icon("search", 15, 'class="search-icon"')}<input type="text" id="client-search" placeholder="Search clients..." value="${escapeHtml(s.query)}" /></div>
+      <div class="flex gap-2 flex-wrap">${["All", "Active", "Inactive"].map(f => `<button class="btn-chip ${s.statusFilter === f ? "active" : ""}" data-client-filter="${f}">${f}</button>`).join("")}</div>
+    </div>
+    ${card(filtered.length === 0 ? emptyState("users", "No clients found") : `
+      <div class="table-wrap"><table class="data-table">
+          <thead><tr>
+              <th><button class="th-sort" data-sort="name">Client Name ${sortArrow("name")}</button></th>
+              <th>Phone</th>
+              <th><button class="th-sort" data-sort="totalInvestment">Total Invested ${sortArrow("totalInvestment")}</button></th>
+              <th><button class="th-sort" data-sort="aum">Current AUM ${sortArrow("aum")}</button></th>
+              <th>SIP Status</th>
+              <th>Status</th><th></th>
+            </tr></thead>
+          <tbody>${paged.map(c => `<tr class="row-hover" data-goto-client="${c.id}">
+                <td><div class="cell-name">${avatarHTML(c.name)}<span>${escapeHtml(c.name)}<br><span style="font-size:11px;color:var(--text-400);font-weight:400">${c.email}</span></span></div></td>
+                <td class="cell-muted">${c.phone}</td>
+                <td class="cell-muted">${formatINR(c.totalInvestment)}</td>
+                <td class="cell-muted" style="font-weight:500;">${formatINR(c.aum)}</td>
+                <td>${badgeHTML(c.sipStatus)}</td>
+                <td>${badgeHTML(c.status)}</td>
+                <td style="text-align:right;"><button class="btn-ghost" style="padding:4px;" onclick="event.stopPropagation()">${icon("more", 16)}</button></td>
+              </tr>`).join("")}</tbody>
+        </table></div>
+      <div class="table-footer">
+        <span>Showing ${(s.page - 1) * s.pageSize + 1}–${Math.min(s.page * s.pageSize, filtered.length)} of ${filtered.length}</span>
+        <div class="pager">
+          <button id="page-prev" ${s.page === 1 ? "disabled" : ""}>${icon("chevronLeft", 13)}</button>
+          <span style="padding:0 8px;">${s.page} / ${totalPages}</span>
+          <button id="page-next" ${s.page === totalPages ? "disabled" : ""}>${icon("chevronRight", 13)}</button>
+        </div>
+      </div>`)}
+  `;
+}
+function wireClientsPage() {
+  document.querySelectorAll("[data-goto-client]").forEach(el => el.addEventListener("click", () => navigate("clientProfile", { clientId: el.getAttribute("data-goto-client") })));
+  const searchEl = document.getElementById("client-search");
+  if (searchEl) searchEl.addEventListener("input", (e) => { state.clients.query = e.target.value; state.clients.page = 1; renderPage(); refocusInput("client-search"); });
+  document.querySelectorAll("[data-client-filter]").forEach(btn => btn.addEventListener("click", () => { state.clients.statusFilter = btn.getAttribute("data-client-filter"); state.clients.page = 1; renderPage(); }));
+  document.querySelectorAll("[data-sort]").forEach(btn => btn.addEventListener("click", () => { const key = btn.getAttribute("data-sort"); if (state.clients.sortKey === key) state.clients.sortDir = state.clients.sortDir === "asc" ? "desc" : "asc"; else { state.clients.sortKey = key; state.clients.sortDir = "asc"; } renderPage(); }));
+  const pBtn = document.getElementById("page-prev"), nBtn = document.getElementById("page-next");
+  if (pBtn) pBtn.addEventListener("click", () => { state.clients.page--; renderPage(); });
+  if (nBtn) nBtn.addEventListener("click", () => { state.clients.page++; renderPage(); });
+}
+
+/* --- Client Profile --- */
+function renderClientProfile() {
+  const client = CLIENTS.find(c => c.id === state.selectedClientId) || CLIENTS[0];
+  const tab = state.clientProfileTab;
+  const clientInvestments = INVESTMENTS.filter(i => i.clientId === client.id);
+  const clientSips = SIPS.filter(s => s.clientId === client.id);
+  const totalReturns = client.aum - client.totalInvestment;
+  const tabs = ["Overview", "Financial Profile", "Investments", "SIPs"];
+
+  let tabContent = "";
+  if (tab === "Overview") {
+    tabContent = `
+      <div class="grid grid-2">
+        ${card(`<dl class="dl">
+            ${[["Full Name", client.name], ["Date of Birth", client.dob], ["Phone", client.phone], ["Email", client.email], ["Address", client.address], ["PAN", client.pan]]
+              .map(([k, v]) => `<div class="dl-row"><dt class="dl-key">${k}</dt><dd class="dl-val">${escapeHtml(v)}</dd></div>`).join("")}
+          </dl>`, { title: "Personal Information" })}
+        ${card(`<dl class="dl">
+            <div class="dl-row"><dt class="dl-key">Total Investment</dt><dd class="dl-val">${formatINR(client.totalInvestment)}</dd></div>
+            <div class="dl-row"><dt class="dl-key">Current AUM</dt><dd class="dl-val">${formatINR(client.aum)}</dd></div>
+            <div class="dl-row"><dt class="dl-key">Total Returns</dt><dd class="dl-val ${totalReturns >= 0 ? "text-green" : "text-rose"}">${icon(totalReturns >= 0 ? "arrowUpRight" : "arrowDownRight", 12)} ${formatINR(Math.abs(totalReturns))}</dd></div>
+            <div class="dl-row"><dt class="dl-key">Active SIPs</dt><dd class="dl-val">${clientSips.filter(s => s.status === "Active").length}</dd></div>
+            <div class="dl-row"><dt class="dl-key">Joining Date</dt><dd class="dl-val">${client.joiningDate}</dd></div>
+          </dl>`, { title: "Portfolio Summary" })}
+      </div>`;
+  } else if (tab === "Financial Profile") {
+    // This uses the parsed CSV transaction/financial data
+    const tStats = client.transactionStats;
+    tabContent = `
+      <div class="grid grid-2">
+        ${card(`<dl class="dl">
+          <div class="dl-row"><dt class="dl-key">Annual Income</dt><dd class="dl-val">${formatINR(client.yearlyIncome)}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Per Capita Income</dt><dd class="dl-val">${formatINR(client.perCapitaIncome)}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Total Debt</dt><dd class="dl-val" style="color:var(--rose-text)">${formatINR(client.totalDebt)}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Credit Score</dt><dd class="dl-val" style="font-weight:600;color:var(--navy)">${client.creditScore}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Credit Cards Held</dt><dd class="dl-val">${client.numCreditCards}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Risk Profile</dt><dd class="dl-val">${badgeHTML(client.riskProfile)}</dd></div>
+        </dl>`, { title: "Financial Health (CSV Dataset)" })}
+        
+        ${card(`<dl class="dl">
+          <div class="dl-row"><dt class="dl-key">Total Transactions</dt><dd class="dl-val">${tStats.totalCount}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Total Spend</dt><dd class="dl-val">${formatINR(tStats.totalAmount)}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Avg. Transaction</dt><dd class="dl-val">${formatINR(tStats.avgAmount)}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Last Transaction</dt><dd class="dl-val">${tStats.lastDate}</dd></div>
+          <div class="dl-row"><dt class="dl-key">Primary Merchant City</dt><dd class="dl-val">${tStats.primaryCity}</dd></div>
+          <div class="dl-row"><dt class="dl-key">KYC Status</dt><dd class="dl-val">${badgeHTML(client.kycStatus)}</dd></div>
+        </dl>`, { title: "Transaction Behavior (CSV Dataset)" })}
+      </div>
+    `;
+  } else if (tab === "Investments") {
+    tabContent = card(clientInvestments.length === 0 ? emptyState("trending", "No investments yet") : `
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Fund</th><th>Folio</th><th>Invested</th><th>Current Value</th><th>Date</th><th>Status</th></tr></thead>
+        <tbody>${clientInvestments.map(inv => `<tr><td class="cell-name" style="font-weight:500;">${escapeHtml(inv.fund)}</td><td class="cell-muted">${inv.folio}</td><td class="cell-muted">${formatINR(inv.amount)}</td><td class="cell-muted">${formatINR(inv.currentValue)}</td><td class="cell-muted">${inv.date}</td><td>${badgeHTML(inv.status)}</td></tr>`).join("")}
+        </tbody></table></div>`);
+  } else if (tab === "SIPs") {
+    tabContent = card(clientSips.length === 0 ? emptyState("refresh", "No active SIPs") : `
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Fund</th><th>Amount</th><th>Frequency</th><th>Next SIP</th><th>Status</th></tr></thead>
+        <tbody>${clientSips.map(s => `<tr><td class="cell-name" style="font-weight:500;">${escapeHtml(s.fund)}</td><td class="cell-muted">${formatINR(s.amount)}</td><td class="cell-muted">${s.frequency}</td><td class="cell-muted">${s.nextDate}</td><td>${badgeHTML(s.status)}</td></tr>`).join("")}
+        </tbody></table></div>`);
+  }
+
+  return `
+    <button class="btn-ghost" id="back-to-clients" style="display:inline-flex;align-items:center;gap:6px;padding:0;margin-bottom:16px;color:var(--text-500);">${icon("arrowLeft", 15)} Back to Clients</button>
+    ${card(`
+      <div class="card-body-pad flex flex-wrap gap-3" style="justify-content:space-between;align-items:center;">
+        <div class="flex gap-3" style="align-items:center;">
+          ${avatarHTML(client.name, "avatar-lg")}
+          <div>
+            <div class="flex gap-2" style="align-items:center;flex-wrap:wrap;">
+              <h2 style="font-size:17px;font-weight:600;margin:0;">${escapeHtml(client.name)}</h2>${badgeHTML(client.status)}
+            </div>
+            <div class="flex flex-wrap gap-3" style="margin-top:4px;font-size:13px;color:var(--text-500);">
+              <span style="display:flex;align-items:center;gap:5px;">${icon("phone", 13)}${client.phone}</span>
+              <span style="display:flex;align-items:center;gap:5px;">${icon("mail", 13)}${client.email}</span>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-secondary">${icon("edit", 14)} Edit</button>
+      </div>
+      <div style="padding:0 20px;"><div class="tabs">${tabs.map(t => `<button class="tab-btn ${tab === t ? "active" : ""}" data-profile-tab="${t}">${t}</button>`).join("")}</div></div>`)}
+    <div class="mt-4">${tabContent}</div>`;
+}
+function wireClientProfilePage() {
+  document.getElementById("back-to-clients").addEventListener("click", () => navigate("clients"));
+  document.querySelectorAll("[data-profile-tab]").forEach(btn => btn.addEventListener("click", () => { state.clientProfileTab = btn.getAttribute("data-profile-tab"); renderPage(); }));
+}
+
+/* --- Investments & SIPs --- */
+function renderInvestments() {
+  const s = state.investments;
+  const filtered = INVESTMENTS.filter(i => (s.statusFilter === "All" || i.status === s.statusFilter) && (i.client.toLowerCase().includes(s.query.toLowerCase()) || i.fund.toLowerCase().includes(s.query.toLowerCase())));
+  const paged = filtered.slice(0, 50); // Just show top 50 for demo
+  return `
+    ${pageHeader("Investments", "Track fund-wise investments across all your clients.", `<button class="btn btn-primary">${icon("plus", 15)} Add Investment</button>`)}
+    <div class="flex flex-wrap gap-2 mb-4">
+      <div class="search-box" style="width:280px;">${icon("search", 15, 'class="search-icon"')}<input type="text" id="inv-search" placeholder="Search by client or fund..." value="${escapeHtml(s.query)}" /></div>
+      <div class="flex gap-2">${["All", "Active", "Redeemed"].map(f => `<button class="btn-chip ${s.statusFilter === f ? "active" : ""}" data-inv-filter="${f}">${f}</button>`).join("")}</div>
+    </div>
+    ${card(`
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Client</th><th>Mutual Fund</th><th>Investment</th><th>Current Value</th><th>Returns</th><th>Date</th><th>Status</th></tr></thead>
+        <tbody>${paged.map(inv => {
+          const ret = inv.currentValue - inv.amount; const retPct = ((ret / inv.amount) * 100).toFixed(1);
+          return `<tr><td class="cell-name" style="font-weight:500;">${escapeHtml(inv.client)}</td>
+            <td class="cell-muted">${escapeHtml(inv.fund)}</td><td class="cell-muted">${formatINR(inv.amount)}</td>
+            <td class="cell-muted">${formatINR(inv.currentValue)}</td>
+            <td class="${ret >= 0 ? "text-green" : "text-rose"}" style="font-weight:500;display:flex;align-items:center;gap:4px;">${icon(ret >= 0 ? "arrowUpRight" : "arrowDownRight", 12)}${retPct}%</td>
+            <td class="cell-muted">${inv.date}</td><td>${badgeHTML(inv.status)}</td></tr>`;
+        }).join("")}</tbody>
+      </table></div><div class="table-footer"><span>Showing 50 of ${filtered.length} matching records</span></div>`)}
+  `;
+}
+function wireInvestmentsPage() {
+  const searchEl = document.getElementById("inv-search"); if (searchEl) searchEl.addEventListener("input", (e) => { state.investments.query = e.target.value; renderPage(); refocusInput("inv-search"); });
+  document.querySelectorAll("[data-inv-filter]").forEach((btn) => btn.addEventListener("click", () => { state.investments.statusFilter = btn.getAttribute("data-inv-filter"); renderPage(); }));
+}
+
+function renderSips() {
+  const s = state.sips;
+  const filtered = s.filter === "All" ? SIPS : SIPS.filter(sip => sip.status === s.filter);
+  const paged = filtered.slice(0, 50);
+  return `
+    ${pageHeader("SIP Management", "Monitor systematic investment plans.")}
+    <div class="flex gap-2 mb-4">${["All", "Active", "Paused"].map(f => `<button class="btn-chip ${s.filter === f ? "active" : ""}" data-sip-filter="${f}">${f}</button>`).join("")}</div>
+    ${card(`
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Client</th><th>Fund Name</th><th>Amount</th><th>SIP Date</th><th>Next SIP</th><th>Status</th></tr></thead>
+        <tbody>${paged.map(sip => `<tr><td class="cell-name" style="font-weight:500;">${escapeHtml(sip.client)}</td><td class="cell-muted">${escapeHtml(sip.fund)}</td><td class="cell-muted">${formatINR(sip.amount)}</td><td class="cell-muted">${sip.sipDate}</td><td class="cell-muted">${sip.nextDate}</td><td>${badgeHTML(sip.status)}</td></tr>`).join("")}
+        </tbody></table></div>`)}
+  `;
+}
+function wireSipsPage() { document.querySelectorAll("[data-sip-filter]").forEach(btn => btn.addEventListener("click", () => { state.sips.filter = btn.getAttribute("data-sip-filter"); renderPage(); })); }
+
+function renderFollowups() { return pageHeader("Follow-ups", "Stay on top of client conversations and tasks.") + card(emptyState("calendarClock", "Feature coming soon.")); }
+function wireFollowupsPage() {}
+function renderDocuments() { return pageHeader("Documents", "Securely store client files.") + card(emptyState("folder", "Feature coming soon.")); }
+function wireDocumentsPage() {}
+function renderReports() { return pageHeader("Reports", "Generate and review business performance reports.") + card(emptyState("barChart", "Feature coming soon.")); }
+function wireReportsPage() {}
+function renderSettings() { return pageHeader("Settings", "Manage your organization and account preferences.") + card(emptyState("settings", "Feature coming soon.")); }
+function wireSettingsPage() {}
+
+/* ==========================================================
+   MAIN RENDER DISPATCH
+   ========================================================== */
+function renderPage() {
+  const main = document.getElementById("main-content");
+  destroyCharts();
+  switch (state.page) {
+    case "dashboard": main.innerHTML = renderDashboard(); document.querySelectorAll("[data-goto-client]").forEach(el => el.addEventListener("click", () => navigate("clientProfile", { clientId: el.getAttribute("data-goto-client") }))); document.querySelectorAll("[data-nav]").forEach(el => { if (!el.closest("#sidebar-nav")) el.addEventListener("click", () => navigate(el.getAttribute("data-nav"))); }); mountDashboardCharts(); break;
+    case "clients": main.innerHTML = renderClients(); wireClientsPage(); break;
+    case "clientProfile": main.innerHTML = renderClientProfile(); wireClientProfilePage(); break;
+    case "investments": main.innerHTML = renderInvestments(); wireInvestmentsPage(); break;
+    case "sips": main.innerHTML = renderSips(); wireSipsPage(); break;
+    case "followups": main.innerHTML = renderFollowups(); wireFollowupsPage(); break;
+    case "documents": main.innerHTML = renderDocuments(); wireDocumentsPage(); break;
+    case "reports": main.innerHTML = renderReports(); wireReportsPage(); break;
+    case "settings": main.innerHTML = renderSettings(); wireSettingsPage(); break;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => { initChrome(); renderPage(); });
+</script>
+</body>
+</html>
+>>>>>>> 936a7e7 (index)
