@@ -1,0 +1,3 @@
+import{db}from"./supabase.js";const msg=document.querySelector("#message");
+document.querySelector("#login-form").addEventListener("submit",async e=>{e.preventDefault();msg.textContent="Signing in…";try{const r=await(await db()).auth.signInWithPassword({email:email.value,password:password.value});if(r.error)throw r.error;location.href="dashboard.html"}catch(x){msg.textContent=x.message}});
+document.querySelector("#forgot").onclick=async()=>{const v=prompt("Enter your account email");if(!v)return;try{const r=await(await db()).auth.resetPasswordForEmail(v,{redirectTo:`${location.origin}/login.html`});if(r.error)throw r.error;msg.textContent="Reset email sent. Check your inbox."}catch(x){msg.textContent=x.message}};

@@ -1,0 +1,1 @@
+export default async request=>{if(request.method!=="POST")return new Response("Method not allowed",{status:405});if(!process.env.EMAIL_API_KEY)return Response.json({error:"Email integration is not configured"},{status:503});return Response.json({error:"Provider adapter required: configure Resend, SendGrid, or SMTP on the server."},{status:501})};

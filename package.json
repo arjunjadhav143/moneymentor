@@ -1,0 +1,1 @@
+{"name":"money-mentor-crm","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"netlify dev","check":"node --check js/app.js && node --check js/login.js && node --check netlify/functions/send-email.js"},"engines":{"node":">=20"}}

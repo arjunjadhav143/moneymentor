@@ -1,0 +1,1 @@
+export default async request=>{const u=new URL(request.url);if(request.method==="GET"){return u.searchParams.get("hub.verify_token")===process.env.META_VERIFY_TOKEN?new Response(u.searchParams.get("hub.challenge")||""):new Response("Forbidden",{status:403})}return new Response("Webhook received",{status:200})};

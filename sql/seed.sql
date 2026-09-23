@@ -1,0 +1,5 @@
+-- Demo-only seed. Replace the UUID with an existing advisor profile UUID before running.
+-- insert into public.clients(full_name,mobile,email,city,risk_profile,status,advisor_id) values
+-- ('Aarav Mehta','9000000001','aarav.demo@example.invalid','Mumbai','Moderate','Active','YOUR_ADVISOR_UUID'),
+-- ('Nisha Rao','9000000002','nisha.demo@example.invalid','Pune','Conservative','Prospect','YOUR_ADVISOR_UUID');
+-- Never load real PAN, Aadhaar, account, or contact data into seed scripts.
