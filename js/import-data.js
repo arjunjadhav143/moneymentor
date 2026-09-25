@@ -1,4 +1,10 @@
-import { supabase } from "./supabase.js";
+import { db, requireUser } from "./supabase.js";
+
+let supabase;
+
+async function init() {
+  await requireUser();
+  supabase = await db();}
 
 
 // =====================================================
