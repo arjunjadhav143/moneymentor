@@ -44,23 +44,28 @@ const esc = s => String(s ?? "").replace(/[&<>'"]/g, c => ({
 }[c]));
 
 function shell(body) {
+  const navItems = ["dashboard", ...Object.keys(modules), "reports", "settings"];
   return `<div class="shell">
     <aside class="sidebar">
       <a class="brand" href="dashboard.html"><b>MM</b> Money Mentor</a>
-      ${["dashboard", ...Object.keys(modules), "reports", "settings"].map(x => `<button class="nav-btn ${active === x ? "active" : ""}" data-nav="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}
-      <a href="./import-data.html" class="nav-btn import-link">
-        <span>📥</span>
-        <span>Import Data</span>
-      </a>
+      <nav class="nav-list">
+        ${navItems.map(x => `<button class="nav-btn ${active === x ? "active" : ""}" data-nav="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}
+        <a href="./import-data.html" class="nav-btn ${active === "import" ? "active" : ""}">
+          <span>📥</span>
+          <span>Import Data</span>
+        </a>
+      </nav>
     </aside>
     <section class="workspace">
       <header class="topbar">
         <input id="global-search" placeholder="Search current records" value="${esc(q)}">
-        <a href="./import-data.html" class="action import-topbar-link">
-          <span>📥</span>
-          <span>Import Data</span>
-        </a>
-        <button class="action" id="logout">Sign out</button>
+        <div class="topbar-actions">
+          <a href="./import-data.html" class="button ghost topbar-btn">
+            <span>📥</span>
+            <span>Import Data</span>
+          </a>
+          <button class="action" id="logout">Sign out</button>
+        </div>
       </header>
       <main class="content">${body}</main>
     </section>
