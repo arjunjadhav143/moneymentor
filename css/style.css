@@ -113,6 +113,18 @@ tbody tr:hover{background:#f8faff}
 .notice{padding:11px 14px;background:var(--warn-bg);color:var(--warn);border-radius:10px;margin-bottom:18px;font-weight:500}
 .toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;box-shadow:0 12px 30px #101a3340;z-index:30}
 
+/* Import Data components */
+.upload-area{border:2px dashed #cfd6e4;border-radius:var(--radius);padding:40px 20px;text-align:center;transition:border-color .15s,background .15s;cursor:pointer}
+.upload-area:hover,.upload-area.dragover{border-color:var(--blue);background:var(--blue-soft)}
+.upload-icon{font-size:36px;margin-bottom:12px}
+.upload-area h2{margin:0 0 8px;font-size:18px;letter-spacing:-.01em}
+.upload-area p{color:var(--muted);margin:0 0 16px;font-size:14px}
+#selectedFile{font-size:13px;color:var(--muted);margin-top:12px}
+.form-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+.progress-container{background:var(--bg);border-radius:99px;height:10px;overflow:hidden;margin:16px 0 12px;border:1px solid var(--line)}
+.progress-bar{background:var(--blue);height:100%;width:0%;transition:width .3s ease}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}
+
 /* Responsive */
 @media(max-width:850px){
   .hero{grid-template-columns:1fr;padding-top:50px;gap:40px}
