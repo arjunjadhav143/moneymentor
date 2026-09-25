@@ -4,7 +4,9 @@ let supabase;
 
 async function init() {
   await requireUser();
-  supabase = await db();}
+  supabase = await db();
+
+  // your existing initialization code here
 
 
 // =====================================================
@@ -121,6 +123,8 @@ const REQUIRED_COLUMNS = [
 let importedRows = [];
 
 let selectedFileObject = null;
+
+
 
 
 // =====================================================
@@ -1845,4 +1849,8 @@ cancelImportBtn.addEventListener(
         resetInterface();
 
     }
-);
+); 
+
+}
+
+init();
