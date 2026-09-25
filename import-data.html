@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Import Data | Money Mentor</title>
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- SheetJS -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+</head>
+
+<body>
+
+<div class="page-container">
+
+    <!-- HEADER -->
+    <div class="page-header">
+
+        <div>
+            <h1>Import Financial Data</h1>
+
+            <p>
+                Import customer, financial and transaction data
+                into Money Mentor CRM.
+            </p>
+        </div>
+
+        <a href="dashboard.html" class="btn-secondary">
+            ← Back to Dashboard
+        </a>
+
+    </div>
+
+
+    <!-- UPLOAD CARD -->
+    <div class="card">
+
+        <div class="upload-area" id="uploadArea">
+
+            <div class="upload-icon">
+                📊
+            </div>
+
+            <h2>Upload CSV or Excel File</h2>
+
+            <p>
+                Drag and drop your file here or select a file
+            </p>
+
+            <input
+                type="file"
+                id="fileInput"
+                accept=".csv,.xlsx,.xls"
+                hidden
+            >
+
+            <button
+                type="button"
+                class="btn-primary"
+                id="selectFileBtn"
+            >
+                Select File
+            </button>
+
+            <p id="selectedFile">
+                No file selected
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- VALIDATION -->
+    <div
+        class="card"
+        id="validationCard"
+        style="display:none;"
+    >
+
+        <h2>File Validation</h2>
+
+        <div id="validationResult"></div>
+
+    </div>
+
+
+    <!-- IMPORT PREVIEW -->
+    <div
+        class="card"
+        id="previewCard"
+        style="display:none;"
+    >
+
+        <div class="section-header">
+
+            <div>
+                <h2>Import Preview</h2>
+
+                <p>
+                    Review the data before importing it.
+                </p>
+            </div>
+
+        </div>
+
+
+        <!-- STATISTICS -->
+
+        <div
+            class="stats-grid"
+            id="importStats"
+        ></div>
+
+
+        <!-- DATA TABLE -->
+
+        <div class="table-wrapper">
+
+            <table>
+
+                <thead>
+
+                    <tr>
+                        <th>Client ID</th>
+                        <th>Age</th>
+                        <th>Gender</th>
+                        <th>Income</th>
+                        <th>Debt</th>
+                        <th>Credit Score</th>
+                        <th>Card</th>
+                        <th>Transaction</th>
+                        <th>Amount</th>
+                        <th>City</th>
+                    </tr>
+
+                </thead>
+
+                <tbody id="previewTableBody"></tbody>
+
+            </table>
+
+        </div>
+
+
+        <p
+            id="previewCount"
+            class="muted"
+        ></p>
+
+
+        <!-- ACTIONS -->
+
+        <div class="form-actions">
+
+            <button
+                type="button"
+                class="btn-secondary"
+                id="cancelImportBtn"
+            >
+                Cancel
+            </button>
+
+            <button
+                type="button"
+                class="btn-primary"
+                id="importDataBtn"
+            >
+                Import Data
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- PROGRESS -->
+
+    <div
+        class="card"
+        id="progressCard"
+        style="display:none;"
+    >
+
+        <h2>Importing Data</h2>
+
+        <div class="progress-container">
+
+            <div
+                class="progress-bar"
+                id="progressBar"
+            ></div>
+
+        </div>
+
+        <p id="progressText">
+            Preparing import...
+        </p>
+
+    </div>
+
+
+    <!-- RESULT -->
+
+    <div
+        class="card"
+        id="resultCard"
+        style="display:none;"
+    >
+
+        <div id="resultContent"></div>
+
+    </div>
+
+</div>
+
+
+<script type="module" src="js/import-data.js"></script>
+
+</body>
+</html>
