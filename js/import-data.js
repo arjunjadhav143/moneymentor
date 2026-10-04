@@ -402,6 +402,15 @@ function validateColumns(rows) {
 
 function generatePreview(rows) {
 
+    if (datasetTypeInput.value === "leads") {
+        generateLeadPreview(rows);
+        return;
+    }
+    if (datasetTypeInput.value === "investments") {
+        generateInvestmentPreview(rows);
+        return;
+    }
+
     const clients =
         new Set();
 
@@ -1451,6 +1460,31 @@ async function importAllData(rows) {
 
     };
 
+}
+
+function setPreviewHeaders(headers) {
+    document.querySelector("#previewCard thead").innerHTML = `<tr>${headers.map(header => `<th>${escapeHTML(header)}</th>`).join("")}</tr>`;
+}
+
+function generateLeadPreview(rows) {
+    const unique = new Set(rows.map(row => row.ID).filter(Boolean));
+    const approved = rows.filter(row => String(row.Approved) === "1").length;
+    const contacted = rows.filter(row => String(row.Contacted).toUpperCase() === "Y").length;
+    const totalLoan = rows.reduce((sum, row) => sum + (toNumber(row.Loan_Amount) || 0), 0);
+    importStats.innerHTML = `<div class="stat-card"><strong>${rows.length.toLocaleString()}</strong><span>Total leads</span></div><div class="stat-card"><strong>${unique.size.toLocaleString()}</strong><span>Unique application IDs</span></div><div class="stat-card"><strong>${approved.toLocaleString()}</strong><span>Qualified leads</span></div><div class="stat-card"><strong>${contacted.toLocaleString()}</strong><span>Contacted</span></div><div class="stat-card"><strong>₹${formatNumber(totalLoan)}</strong><span>Requested loan amount</span></div>`;
+    setPreviewHeaders(["Application ID", "City code", "Monthly income", "Loan amount", "Contacted", "Source", "Approval"]);
+    previewTableBody.innerHTML = rows.slice(0, 20).map(row => `<tr><td>${escapeHTML(row.ID)}</td><td>${escapeHTML(row.City_Code)}</td><td>₹${formatNumber(row.Monthly_Income)}</td><td>₹${formatNumber(row.Loan_Amount)}</td><td>${escapeHTML(row.Contacted)}</td><td>${escapeHTML(row.Source)}</td><td>${escapeHTML(row.Approved)}</td></tr>`).join("");
+    previewCount.textContent = `Showing ${Math.min(20, rows.length)} of ${rows.length.toLocaleString()} leads.`;
+    previewCard.style.display = "block";
+}
+
+function generateInvestmentPreview(rows) {
+    const avenues = new Set(rows.map(row => row.Avenue).filter(Boolean));
+    importStats.innerHTML = `<div class="stat-card"><strong>${rows.length.toLocaleString()}</strong><span>Investment profiles</span></div><div class="stat-card"><strong>${avenues.size.toLocaleString()}</strong><span>Preferred avenues</span></div><div class="stat-card"><strong>${[...avenues].map(escapeHTML).join(", ") || "—"}</strong><span>Available products</span></div>`;
+    setPreviewHeaders(["Gender", "Age", "Avenue", "Objective", "Purpose", "Duration", "Source"]);
+    previewTableBody.innerHTML = rows.slice(0, 20).map(row => `<tr><td>${escapeHTML(row.gender)}</td><td>${escapeHTML(row.age)}</td><td>${escapeHTML(row.Avenue)}</td><td>${escapeHTML(row.Objective)}</td><td>${escapeHTML(row.Purpose)}</td><td>${escapeHTML(row.Duration)}</td><td>${escapeHTML(row.Source)}</td></tr>`).join("");
+    previewCount.textContent = `Showing ${Math.min(20, rows.length)} of ${rows.length.toLocaleString()} investment profiles.`;
+    previewCard.style.display = "block";
 }
 
 
