@@ -75,6 +75,9 @@ create policy "advisor reads assigned transactions" on public.transactions for s
   using (exists (select 1 from public.clients c where c.id = client_id and c.advisor_id = auth.uid()));
 create policy "admin manages import jobs" on public.import_jobs for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "admin audit inserts" on public.audit_logs;
+create policy "admin audit inserts" on public.audit_logs for insert to authenticated
+  with check (public.is_admin() and user_id = auth.uid());
 
 -- Keep the FK. A profile is created automatically for new Auth users; existing
 -- users need the one-time backfill in SUPABASE_SETUP.md before assigning them.
