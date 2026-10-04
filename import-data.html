@@ -46,6 +46,13 @@
 
             <!-- UPLOAD CARD -->
             <div class="card" style="margin-bottom: 24px;">
+                <label for="datasetType">Dataset type
+                    <select id="datasetType">
+                        <option value="financial">Customer financial profiles and transactions</option>
+                        <option value="leads">Loan leads (train.csv)</option>
+                        <option value="investments">Investor preferences (Finance_data.csv)</option>
+                    </select>
+                </label>
                 <div class="upload-area" id="uploadArea">
                     <div class="upload-icon">📊</div>
                     <h2>Upload CSV or Excel File</h2>

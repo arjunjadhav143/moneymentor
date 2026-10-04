@@ -15,6 +15,7 @@ async function init() {
 
 const fileInput =
     document.getElementById("fileInput");
+const datasetTypeInput = document.getElementById("datasetType");
 
 const selectFileBtn =
     document.getElementById("selectFileBtn");
@@ -115,6 +116,12 @@ const REQUIRED_COLUMNS = [
 
 ];
 
+const DATASETS = {
+    financial: { label: "financial dataset", required: REQUIRED_COLUMNS },
+    leads: { label: "lead dataset", required: ["ID", "Lead_Creation_Date", "City_Code", "Monthly_Income", "Contacted", "Source", "Loan_Amount", "Approved"] },
+    investments: { label: "investment-preference dataset", required: ["gender", "age", "Avenue", "Factor", "Objective", "Purpose", "Duration", "Source"] }
+};
+
 
 // =====================================================
 // STATE
@@ -125,6 +132,10 @@ let importedRows = [];
 let selectedFileObject = null;
 let cancelRequested = false;
 let activeImportJobId = null;
+
+datasetTypeInput.addEventListener("change", async () => {
+    if (selectedFileObject) await processFile(selectedFileObject);
+});
 
 
 
@@ -322,8 +333,9 @@ function validateColumns(rows) {
     const columns =
         Object.keys(rows[0]);
 
+    const dataset = DATASETS[datasetTypeInput.value];
     const missingColumns =
-        REQUIRED_COLUMNS.filter(
+        dataset.required.filter(
             column =>
                 !columns.includes(column)
         );
@@ -366,7 +378,7 @@ function validateColumns(rows) {
 
         <div class="success-message">
 
-            ✓ File structure is valid.
+                ✓ ${escapeHTML(dataset.label)} structure is valid.
 
             <br>
 
@@ -455,10 +467,8 @@ function generatePreview(rows) {
         }
 
 
-        if (
-            !row.client_id ||
-            !row.transaction_id
-        ) {
+        const requiredId = datasetTypeInput.value === "financial" ? row.client_id && row.transaction_id : datasetTypeInput.value === "leads" ? row.ID : row.Avenue;
+        if (!requiredId) {
 
             invalid.push(row);
 
@@ -760,6 +770,17 @@ async function importAllData(rows) {
     }).select("id").single();
     if (jobError) throw jobError;
     activeImportJobId = importJob.id;
+
+    if (datasetTypeInput.value === "leads") {
+        const result = await importLeadDataset(rows);
+        await finishImportJob(importJob.id, user.id, rows.length, "lead_data");
+        return result;
+    }
+    if (datasetTypeInput.value === "investments") {
+        const result = await importInvestmentDataset(rows);
+        await finishImportJob(importJob.id, user.id, rows.length, "investment_data");
+        return result;
+    }
 
 
     // -------------------------------------------------
@@ -1433,6 +1454,59 @@ async function importAllData(rows) {
 }
 
 
+async function finishImportJob(jobId, userId, rows, entity) {
+    const jobResult = await supabase.from("import_jobs").update({
+        status: "Success", successful_rows: rows, completed_at: new Date().toISOString()
+    }).eq("id", jobId);
+    if (jobResult.error) console.warn("Import job update failed", jobResult.error);
+    const auditResult = await supabase.from("audit_logs").insert({
+        user_id: userId, action: "IMPORT", entity, metadata: { rows, source: "demo" }
+    });
+    if (auditResult.error) console.warn("Audit log write failed", auditResult.error);
+    activeImportJobId = null;
+}
+
+async function importLeadDataset(rows) {
+    updateProgress(15, "Preparing demo leads...");
+    const byId = new Map();
+    rows.forEach(row => { if (row.ID && !byId.has(String(row.ID))) byId.set(String(row.ID), row); });
+    const leads = [...byId.entries()].map(([id, row]) => ({
+        external_lead_id: id,
+        full_name: `Demo Lead ${id}`,
+        mobile: generateDemoMobile(id),
+        source: row.Source || "dataset",
+        product_interest: "Loan",
+        expected_investment: toNumber(row.Loan_Amount),
+        status: row.Approved === "1" ? "Qualified" : row.Contacted === "Y" ? "Contacted" : "New",
+        lead_score: Math.min(100, Math.max(0, toNumber(row.Var1) || 0)),
+        source_type: "demo"
+    }));
+    updateProgress(35, `Importing ${leads.length.toLocaleString()} demo leads in batches...`);
+    await upsertInBatches("leads", leads, "external_lead_id");
+    updateProgress(100, "Lead import completed.");
+    return { totalRows: rows.length, clients: 0, newClients: leads.length, existingClients: 0, cards: 0, transactions: 0, kind: "leads" };
+}
+
+async function importInvestmentDataset(rows) {
+    updateProgress(20, "Preparing demo investment profiles...");
+    const investments = rows.map((row, index) => ({
+        import_key: `finance-demo-${index + 1}`,
+        product: row.Avenue || "Investment preference",
+        provider: row.Source || null,
+        scheme: row.Objective || null,
+        investment_type: row.Purpose || null,
+        invested_value: 0,
+        current_value: 0,
+        status: "Active",
+        source_type: "demo"
+    }));
+    updateProgress(55, "Importing demo investment profiles...");
+    await upsertInBatches("investments", investments, "import_key");
+    updateProgress(100, "Investment import completed.");
+    return { totalRows: rows.length, clients: 0, newClients: 0, existingClients: 0, cards: 0, transactions: investments.length, kind: "investments" };
+}
+
+
 // =====================================================
 // BATCH UPSERT
 // =====================================================
@@ -1744,16 +1818,16 @@ function showImportSuccess(
                         ${data.newClients.toLocaleString()}
                     </strong>
                     <span>
-                        New Demo Clients
+                        ${data.kind === "leads" ? "Demo Leads" : "New Demo Clients"}
                     </span>
                 </div>
 
                 <div class="stat-card">
                     <strong>
-                        ${data.cards.toLocaleString()}
+                        ${(data.kind === "investments" ? data.transactions : data.cards).toLocaleString()}
                     </strong>
                     <span>
-                        Cards
+                        ${data.kind === "investments" ? "Imported Investments" : "Cards"}
                     </span>
                 </div>
 
