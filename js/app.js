@@ -33,7 +33,7 @@ const modules = {
   }
 };
 
-let active = "dashboard", q = "", user;
+let active = "dashboard", q = "", user, profile;
 
 const esc = s => String(s ?? "").replace(/[&<>'"]/g, c => ({
   "&": "&amp;",
@@ -167,6 +167,11 @@ function form(m, record = {}) {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.target));
     for (const f of ["invested_value", "current_value"]) if (f in v) v[f] = Number(v[f]);
+    if (!record.id && profile?.role !== "ADMIN") {
+      if (["clients", "leads", "investments"].includes(m.table)) v.advisor_id = user.id;
+      if (m.table === "tasks") v.assigned_user_id = user.id;
+      if (m.table === "communications") v.user_id = user.id;
+    }
     try {
       const c = await db();
       const r = record.id ? await c.from(m.table).update(v).eq("id", record.id) : await c.from(m.table).insert(v);
@@ -253,7 +258,10 @@ function wire() {
   });
 }
 
-requireUser().then(u => {
+requireUser().then(async u => {
   user = u;
+  const result = await (await db()).from("profiles").select("id, role").eq("id", u.id).single();
+  if (result.error) throw new Error("Your account profile is missing. Ask an administrator to provision it.");
+  profile = result.data;
   render();
 }).catch(() => {});

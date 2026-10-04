@@ -123,6 +123,8 @@ const REQUIRED_COLUMNS = [
 let importedRows = [];
 
 let selectedFileObject = null;
+let cancelRequested = false;
+let activeImportJobId = null;
 
 
 
@@ -464,6 +466,9 @@ function generatePreview(rows) {
 
     });
 
+    const dates = rows.map(row => normalizeDate(row.date)).filter(Boolean).sort();
+    const totalAmount = rows.reduce((sum, row) => sum + (toNumber(row.amount) || 0), 0);
+
 
     importStats.innerHTML = `
 
@@ -478,6 +483,9 @@ function generatePreview(rows) {
             </span>
 
         </div>
+
+        <div class="stat-card"><strong>${dates[0] || "—"}</strong><span>First transaction</span></div>
+        <div class="stat-card"><strong>₹${formatNumber(totalAmount)}</strong><span>Total transaction value</span></div>
 
 
         <div class="stat-card">
@@ -663,6 +671,8 @@ importDataBtn.addEventListener(
 
         importDataBtn.disabled = true;
 
+        cancelRequested = false;
+
         cancelImportBtn.disabled = true;
 
         progressCard.style.display =
@@ -682,6 +692,14 @@ importDataBtn.addEventListener(
         } catch (error) {
 
             console.error(error);
+
+            if (activeImportJobId) {
+                await supabase.from("import_jobs").update({
+                    status: cancelRequested ? "Cancelled" : "Failed",
+                    error_summary: String(error.message || "Import failed").slice(0, 500),
+                    completed_at: new Date().toISOString()
+                }).eq("id", activeImportJobId);
+            }
 
             showImportError(
                 error
@@ -732,6 +750,16 @@ async function importAllData(rows) {
         );
 
     }
+
+    const { data: profile, error: profileError } = await supabase.from("profiles").select("id, role").eq("id", user.id).single();
+    if (profileError || !profile || profile.role !== "ADMIN") {
+        throw new Error("Only an administrator can import demo data. Ask an administrator to verify your profile and role.");
+    }
+    const { data: importJob, error: jobError } = await supabase.from("import_jobs").insert({
+        filename: selectedFileObject?.name || "Demo CSV", source_type: "demo", status: "Running", total_rows: rows.length, created_by: user.id
+    }).select("id").single();
+    if (jobError) throw jobError;
+    activeImportJobId = importJob.id;
 
 
     // -------------------------------------------------
@@ -889,7 +917,7 @@ async function importAllData(rows) {
                     "Active",
 
                 source_type:
-                    "excel"
+                    "demo"
 
             });
 
@@ -1035,7 +1063,7 @@ async function importAllData(rows) {
                     ),
 
                 source_type:
-                    "excel"
+                    "demo"
 
             }
         );
@@ -1108,7 +1136,7 @@ async function importAllData(rows) {
                         clientUUID,
 
                     source_type:
-                        "excel"
+                        "demo"
 
                 }
             );
@@ -1299,7 +1327,7 @@ async function importAllData(rows) {
                         : null,
 
                 source_type:
-                    "excel"
+                    "demo"
 
             }
         );
@@ -1362,12 +1390,15 @@ async function importAllData(rows) {
                 transactions:
                     transactions.length,
 
-                source:
-                    "excel"
+                source: "demo"
 
             }
 
         });
+
+    const jobResult = await supabase.from("import_jobs").update({ status: "Success", successful_rows: rows.length, completed_at: new Date().toISOString() }).eq("id", importJob.id);
+    if (jobResult.error) console.warn("Import job update failed", jobResult.error);
+    activeImportJobId = null;
 
 
     updateProgress(
@@ -1424,6 +1455,8 @@ async function upsertInBatches(
         i < rows.length;
         i += BATCH_SIZE
     ) {
+
+        if (cancelRequested) throw new Error("Import cancelled. Completed batches remain safely imported.");
 
         const batch =
             rows.slice(
@@ -1836,6 +1869,13 @@ function resetInterface() {
 cancelImportBtn.addEventListener(
     "click",
     () => {
+
+        if (importDataBtn.disabled) {
+            cancelRequested = true;
+            cancelImportBtn.disabled = true;
+            progressText.textContent = "Cancelling after the current batch…";
+            return;
+        }
 
         importedRows = [];
 
