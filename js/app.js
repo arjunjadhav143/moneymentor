@@ -77,28 +77,58 @@ function toast(t) {
   setTimeout(() => document.querySelector(".toast")?.remove(), 3000);
 }
 
+const money = value => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value || 0));
+const dateKey = value => value ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—";
+const chartRows = (items, valueKey, labelKey, empty = "No data yet") => {
+  if (!items.length) return `<div class="empty chart-empty">${empty}</div>`;
+  const max = Math.max(...items.map(x => Number(x[valueKey] || 0)), 1);
+  return `<div class="bar-chart">${items.map(x => `<div class="bar-row"><span>${esc(x[labelKey])}</span><div class="bar-track"><i style="width:${Math.max(3, Number(x[valueKey] || 0) / max * 100)}%"></i></div><b>${Number(x[valueKey] || 0).toLocaleString("en-IN")}</b></div>`).join("")}</div>`;
+};
+
 async function dashboard() {
   const c = await db();
-  const tables = ["clients", "leads", "investments", "tasks"];
-  const rows = await Promise.all(tables.map(t => c.from(t).select("id", { count: "exact", head: true })));
+  const today = new Date().toISOString().slice(0, 10);
+  const [clients, leads, investments, tasks, overdue, recentTransactions, leadRows] = await Promise.all([
+    c.from("clients").select("id", { count: "exact", head: true }),
+    c.from("leads").select("id", { count: "exact", head: true }),
+    c.from("investments").select("invested_value,current_value"),
+    c.from("tasks").select("id", { count: "exact", head: true }).neq("status", "Completed"),
+    c.from("tasks").select("id", { count: "exact", head: true }).lt("due_date", today).neq("status", "Completed"),
+    c.from("transactions").select("transaction_date,amount,merchant_city").order("transaction_date", { ascending: false }).limit(6),
+    c.from("leads").select("status")
+  ]);
+  const failures = [clients, leads, investments, tasks, overdue, recentTransactions, leadRows].find(x => x.error);
+  if (failures) throw failures.error;
+  const totals = (investments.data || []).reduce((a, x) => ({ invested: a.invested + Number(x.invested_value || 0), current: a.current + Number(x.current_value || 0) }), { invested: 0, current: 0 });
+  const byStatus = Object.values((leadRows.data || []).reduce((a, row) => { const key = row.status || "Unspecified"; a[key] = { status: key, count: (a[key]?.count || 0) + 1 }; return a; }, {}));
   return shell(`
     <div class="page-head">
       <div>
-        <h1>Good to see you</h1>
-        <p>Your live business overview.</p>
+        <h1>Business overview</h1>
+        <p>Live CRM data for ${esc(profile?.role || "your")} workspace.</p>
+      </div>
+      <div class="quick-actions">
+        <button class="button" data-add="clients">+ Client</button>
+        <button class="button ghost" data-add="leads">+ Lead</button>
+        <button class="button ghost" data-add="investments">+ Investment</button>
+        <button class="button ghost" data-add="communications">+ Communication</button>
+        <button class="button ghost" data-nav="reports">View reports</button>
       </div>
     </div>
     <div class="grid">
-      ${tables.map((t, i) => `<div class="card"><div class="metric">${t[0].toUpperCase() + t.slice(1)}</div><div class="number">${rows[i].count ?? 0}</div></div>`).join("")}
+      <div class="card"><div class="metric">Total clients</div><div class="number">${clients.count ?? 0}</div></div>
+      <div class="card"><div class="metric">Open leads</div><div class="number">${leads.count ?? 0}</div></div>
+      <div class="card"><div class="metric">Portfolio value</div><div class="number money-number">${money(totals.current)}</div><small class="metric">Invested ${money(totals.invested)}</small></div>
+      <div class="card"><div class="metric">Open tasks</div><div class="number">${tasks.count ?? 0}</div><small class="metric ${overdue.count ? "danger-text" : ""}">${overdue.count ?? 0} overdue</small></div>
     </div>
     <div class="grid two">
       <div class="card">
-        <h3>Live CRM data</h3>
-        <p class="metric">Metrics are queried from Supabase with your assigned-record access rules.</p>
+        <div class="card-title"><div><h3>Lead pipeline</h3><p class="metric">Leads grouped by live status</p></div><button class="action" data-nav="leads">Manage leads</button></div>
+        ${chartRows(byStatus, "count", "status", "No leads recorded yet.")}
       </div>
       <div class="card">
-        <h3>Financial notice</h3>
-        <p class="metric">Portfolio values are records, not financial advice.</p>
+        <div class="card-title"><div><h3>Recent transactions</h3><p class="metric">Latest imported activity</p></div><button class="action" data-nav="reports">Reports</button></div>
+        <div class="activity-list">${(recentTransactions.data || []).length ? recentTransactions.data.map(x => `<div><span><b>${esc(x.merchant_city || "Unknown merchant")}</b><small>${dateKey(x.transaction_date)}</small></span><strong>${money(x.amount)}</strong></div>`).join("") : `<div class="empty chart-empty">No transactions imported yet.</div>`}</div>
       </div>
     </div>
   `);
@@ -142,6 +172,23 @@ async function list(m) {
       ` : `<div class="empty">No records yet. Add the first one.</div>`}
     </div>
   `);
+}
+
+async function reports() {
+  const c = await db();
+  const [{ data: investments, error: investmentError }, { data: transactions, error: transactionError }, { data: clients, error: clientError }] = await Promise.all([
+    c.from("investments").select("invested_value,current_value,status"),
+    c.from("transactions").select("amount,merchant_city,merchant_state,transaction_date").order("transaction_date", { ascending: false }).limit(500),
+    c.from("clients").select("status")
+  ]);
+  if (investmentError || transactionError || clientError) throw investmentError || transactionError || clientError;
+  const investmentTotals = (investments || []).reduce((sum, x) => ({ invested: sum.invested + Number(x.invested_value || 0), current: sum.current + Number(x.current_value || 0) }), { invested: 0, current: 0 });
+  const merchants = Object.values((transactions || []).reduce((map, x) => { const name = x.merchant_city || "Unknown"; map[name] = { name, total: (map[name]?.total || 0) + Math.abs(Number(x.amount || 0)) }; return map; }, {})).sort((a, b) => b.total - a.total).slice(0, 6);
+  const clientStatuses = Object.values((clients || []).reduce((map, x) => { const status = x.status || "Unspecified"; map[status] = { status, count: (map[status]?.count || 0) + 1 }; return map; }, {}));
+  const gain = investmentTotals.current - investmentTotals.invested;
+  return shell(`<div class="page-head"><div><h1>Reports & insights</h1><p>Live calculations from records you are allowed to view.</p></div><button class="button ghost" data-nav="dashboard">Back to dashboard</button></div>
+    <div class="grid"><div class="card"><div class="metric">Total invested</div><div class="number money-number">${money(investmentTotals.invested)}</div></div><div class="card"><div class="metric">Current value</div><div class="number money-number">${money(investmentTotals.current)}</div></div><div class="card"><div class="metric">Gain / loss</div><div class="number ${gain < 0 ? "danger-text" : "success-text"}">${money(gain)}</div></div><div class="card"><div class="metric">Transactions analysed</div><div class="number">${(transactions || []).length}</div></div></div>
+    <div class="grid two"><div class="card"><div class="card-title"><div><h3>Top transaction cities</h3><p class="metric">By absolute transaction value</p></div></div>${chartRows(merchants, "total", "name", "No transaction data yet.")}</div><div class="card"><div class="card-title"><div><h3>Client distribution</h3><p class="metric">By CRM status</p></div></div>${chartRows(clientStatuses, "count", "status", "No clients recorded yet.")}</div></div>`);
 }
 
 function form(m, record = {}) {
@@ -191,6 +238,8 @@ async function render() {
       ? await dashboard() 
       : modules[active] 
         ? await list(modules[active]) 
+        : active === "reports"
+          ? await reports()
         : shell(`
           <div class="page-head">
             <div>
@@ -232,8 +281,9 @@ function wire() {
     };
   }
 
-  document.querySelectorAll("[data-add]").forEach(b => {
-    form(Object.values(modules).find(x => x.table === b.dataset.add));
+  document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
+    const module = Object.values(modules).find(x => x.table === b.dataset.add);
+    if (module) form(module);
   });
 
   document.querySelectorAll("[data-edit]").forEach(b => {
