@@ -2241,36 +2241,14 @@ async function init() {
                 )
                     return;
 
-                newClients.push(
-                    {
-                        external_client_id:
-                            externalClientId,
-
-                        full_name:
-                            `Demo Client ${externalClientId}`,
-
-                        mobile:
-                            generateDemoMobile(
-                                externalClientId
-                            ),
-
-                        email:
-                            `${externalClientId.toLowerCase()}@demo.moneymentor.local`,
-
-                        city:
-                            row.merchant_city ||
-                            extractCity(
-                                row.address
-                            ) ||
-                            "Unknown",
-
-                        status:
-                            "Active",
-
-                        source_type:
-                            "demo"
-                    }
-                );
+                newClients.push({
+    external_client_id: externalClientId,
+    full_name: `Demo Client ${externalClientId}`,
+    mobile: generateDemoMobile(externalClientId),
+    email: `${externalClientId.toLowerCase()}@demo.moneymentor.local`,
+    city: row.merchant_city || extractCity(row.address) || "Unknown",
+    status: "Active"
+});
             }
         );
 
@@ -2303,8 +2281,14 @@ async function init() {
                             "id, external_client_id"
                         );
 
-                if (error)
-                    throw error;
+                if (error) {
+    console.error("CLIENT INSERT ERROR:", error);
+    console.error("CLIENT INSERT PAYLOAD:", batch);
+
+    throw new Error(
+        `Clients insert failed: ${error.message || "Unknown Supabase error"}`
+    );
+}
 
                 (
                     data || []
