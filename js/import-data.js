@@ -2247,63 +2247,51 @@ async function init() {
     mobile: generateDemoMobile(externalClientId),
     email: `${externalClientId.toLowerCase()}@demo.moneymentor.local`,
     city: row.merchant_city || extractCity(row.address) || "Unknown",
+    risk_profile: "Medium",
     status: "Active"
 });
+});
             }
-        );
+        
 
-        if (
-            newClients.length
-        ) {
+        if (newClients.length) {
+    for (let i = 0; i < newClients.length; i += CHUNK_SIZE) {
 
-            for (
-                let i = 0;
-                i < newClients.length;
-                i += CHUNK_SIZE
-            ) {
+        const batch = newClients.slice(i, i + CHUNK_SIZE);
 
-                const batch =
-                    newClients.slice(
-                        i,
-                        i + CHUNK_SIZE
-                    );
+        console.log("CLIENT INSERT:", batch[0]);
 
-                const {
-                    data,
-                    error
-                } =
-                    await supabase
-                        .from("clients")
-                        .insert(
-                            batch
-                        )
-                        .select(
-                            "id, external_client_id"
-                        );
+        const { data, error } = await supabase
+            .from("clients")
+            .insert(batch)
+            .select("id, external_client_id");
 
-                if (error) {
-    console.error("CLIENT INSERT ERROR:", error);
-    console.error("CLIENT INSERT PAYLOAD:", batch);
+        if (error) {
+            console.error("SUPABASE CLIENT ERROR:", error);
+            console.error("SUPABASE CLIENT ERROR CODE:", error.code);
+            console.error("SUPABASE CLIENT ERROR DETAILS:", error.details);
+            console.error("SUPABASE CLIENT ERROR HINT:", error.hint);
+            console.error("CLIENT PAYLOAD:", batch[0]);
 
-    throw new Error(
-        `Clients insert failed: ${error.message || "Unknown Supabase error"}`
-    );
-}
-
-                (
-                    data || []
-                ).forEach(
-                    client => {
-
-                        existingClients.set(
-                            client.external_client_id,
-                            client.id
-                        );
-
-                    }
-                );
-            }
+            throw new Error(
+                [
+                    error.message,
+                    error.details,
+                    error.hint
+                ]
+                    .filter(Boolean)
+                    .join(" | ")
+            );
         }
+
+        (data || []).forEach(client => {
+            existingClients.set(
+                client.external_client_id,
+                client.id
+            );
+        });
+    }
+}
 
         // =================================================
         // FINANCIAL PROFILES
@@ -3188,30 +3176,17 @@ async function init() {
     // DEMO MOBILE
     // =====================================================
 
-    function generateDemoMobile(
-        externalClientId
-    ) {
+    function generateDemoMobile(externalClientId) {
 
-        const digits =
-            String(
-                externalClientId
-            )
-                .replace(
-                    /\D/g,
-                    ""
-                );
+    const digits = String(externalClientId)
+        .replace(/\D/g, "");
 
-        const suffix =
-            digits
-                .slice(-8)
-                .padStart(
-                    8,
-                    "0"
-                );
+    const suffix = digits
+        .slice(-8)
+        .padStart(8, "0");
 
-        return `9999${suffix}`;
-    }
-
+    return `99${suffix}`;
+}
     // =====================================================
     // EXTRACT CITY
     // =====================================================
@@ -3649,7 +3624,7 @@ async function init() {
             resetInterface();
         }
     );
-}
+
 
 // =====================================================
 // START
