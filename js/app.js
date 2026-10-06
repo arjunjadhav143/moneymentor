@@ -1094,10 +1094,6 @@ async function reports() {
 }
 
 
-/* =========================================================
-   FORM
-   ========================================================= */
-
 function form(m, record = {}) {
 
   if (!m) {
@@ -1107,238 +1103,174 @@ function form(m, record = {}) {
 
   const table = m.table;
 
-  const isInvestment =
-    table === "investments";
-
-  const isClient =
-    table === "clients";
-
-  const isLead =
-    table === "leads";
-
-  const isTask =
-    table === "tasks";
+  const isClient = table === "clients";
+  const isLead = table === "leads";
+  const isInvestment = table === "investments";
+  const isTask = table === "tasks";
 
   let fieldsHTML = "";
 
 
-  /* =======================================================
+  /* =====================================================
      CLIENT
-     ======================================================= */
+     ===================================================== */
 
   if (isClient) {
 
     fieldsHTML = `
 
       <label>
-
         Full Name
-
         <input
-          name="full_name"
           type="text"
+          name="full_name"
           required
-          value="${esc(
-            record.full_name ?? ""
-          )}"
+          value="${esc(record.full_name ?? "")}"
           placeholder="e.g. Rahul Sharma"
           autocomplete="name"
         >
-
       </label>
 
 
       <label>
-
         Mobile
-
         <input
-          name="mobile"
           type="tel"
+          name="mobile"
           required
-          value="${esc(
-            record.mobile ?? ""
-          )}"
+          value="${esc(record.mobile ?? "")}"
           placeholder="e.g. 9876543210"
           inputmode="numeric"
           autocomplete="tel"
         >
-
       </label>
 
 
       <label>
-
         Email
-
         <input
-          name="email"
           type="email"
+          name="email"
           required
-          value="${esc(
-            record.email ?? ""
-          )}"
+          value="${esc(record.email ?? "")}"
           placeholder="e.g. rahul@example.com"
           autocomplete="email"
         >
-
       </label>
 
 
       <label>
-
         City
-
         <input
-          name="city"
           type="text"
+          name="city"
           required
-          value="${esc(
-            record.city ?? ""
-          )}"
+          value="${esc(record.city ?? "")}"
           placeholder="e.g. Mumbai"
           autocomplete="address-level2"
         >
-
       </label>
 
 
       <label>
-
         Risk Profile
-
         <input
-          name="risk_profile"
           type="text"
+          name="risk_profile"
           required
-          value="${esc(
-            record.risk_profile ?? ""
-          )}"
-          placeholder="e.g. Low / Moderate / Medium / High"
+          value="${esc(record.risk_profile ?? "")}"
+          placeholder="e.g. Low / Medium / High"
           list="risk-profile-options"
         >
 
-        <datalist
-          id="risk-profile-options"
-        >
+        <datalist id="risk-profile-options">
           <option value="Low"></option>
-          <option value="Moderate"></option>
           <option value="Medium"></option>
           <option value="High"></option>
         </datalist>
-
       </label>
 
 
       <label>
-
         Status
-
         <input
-          name="status"
           type="text"
+          name="status"
           required
-          value="${esc(
-            record.status ?? ""
-          )}"
+          value="${esc(record.status ?? "")}"
           placeholder="e.g. Active"
           list="client-status-options"
         >
 
-        <datalist
-          id="client-status-options"
-        >
+        <datalist id="client-status-options">
           <option value="Active"></option>
           <option value="Inactive"></option>
-          <option value="Prospect"></option>
         </datalist>
-
       </label>
 
     `;
 
 
-  /* =======================================================
+  /* =====================================================
      LEAD
-     ======================================================= */
+     ===================================================== */
 
   } else if (isLead) {
 
     fieldsHTML = `
 
       <label>
-
         Full Name
-
         <input
-          name="full_name"
           type="text"
+          name="full_name"
           required
-          value="${esc(
-            record.full_name ?? ""
-          )}"
+          value="${esc(record.full_name ?? "")}"
           placeholder="e.g. Priya Patel"
           autocomplete="name"
         >
-
       </label>
 
 
       <label>
-
         Mobile
-
         <input
-          name="mobile"
           type="tel"
+          name="mobile"
           required
-          value="${esc(
-            record.mobile ?? ""
-          )}"
+          value="${esc(record.mobile ?? "")}"
           placeholder="e.g. 9876543210"
           inputmode="numeric"
           autocomplete="tel"
         >
-
       </label>
 
 
       <label>
-
         Email
-
         <input
-          name="email"
           type="email"
+          name="email"
           required
-          value="${esc(
-            record.email ?? ""
-          )}"
+          value="${esc(record.email ?? "")}"
           placeholder="e.g. priya@example.com"
           autocomplete="email"
         >
-
       </label>
 
 
       <label>
-
         Source
-
         <input
-          name="source"
           type="text"
+          name="source"
           required
-          value="${esc(
-            record.source ?? ""
-          )}"
-          placeholder="e.g. Instagram, Referral, Website"
+          value="${esc(record.source ?? "")}"
+          placeholder="e.g. Instagram / Referral / Website"
           list="lead-source-options"
         >
 
-        <datalist
-          id="lead-source-options"
-        >
+        <datalist id="lead-source-options">
           <option value="Website"></option>
           <option value="Instagram"></option>
           <option value="Facebook"></option>
@@ -1346,217 +1278,277 @@ function form(m, record = {}) {
           <option value="WhatsApp"></option>
           <option value="Walk-in"></option>
         </datalist>
-
       </label>
 
 
       <label>
-
         Product Interest
-
         <input
-          name="product_interest"
           type="text"
+          name="product_interest"
           required
-          value="${esc(
-            record.product_interest ?? ""
-          )}"
-          placeholder="e.g. Mutual Fund, SIP, Insurance"
+          value="${esc(record.product_interest ?? "")}"
+          placeholder="e.g. Mutual Fund / SIP / Insurance"
         >
-
       </label>
 
 
       <label>
-
         Status
-
         <input
-          name="status"
           type="text"
+          name="status"
           required
-          value="${esc(
-            record.status ?? ""
-          )}"
-          placeholder="e.g. New"
+          value="${esc(record.status ?? "")}"
+          placeholder="e.g. New / Contacted / Converted"
           list="lead-status-options"
         >
 
-        <datalist
-          id="lead-status-options"
-        >
+        <datalist id="lead-status-options">
           <option value="New"></option>
           <option value="Contacted"></option>
           <option value="Qualified"></option>
           <option value="Converted"></option>
           <option value="Lost"></option>
         </datalist>
-
       </label>
 
     `;
 
 
-  /* =======================================================
+  /* =====================================================
      INVESTMENT
-     ======================================================= */
+     ===================================================== */
 
   } else if (isInvestment) {
 
     fieldsHTML = `
 
       <label>
-
         Product
-
         <input
-          name="product"
           type="text"
+          name="product"
           required
-          value="${esc(
-            record.product ?? ""
-          )}"
+          value="${esc(record.product ?? "")}"
           placeholder="e.g. Mutual Fund"
         >
-
       </label>
 
 
       <label>
-
         Provider
-
         <input
-          name="provider"
           type="text"
+          name="provider"
           required
-          value="${esc(
-            record.provider ?? ""
-          )}"
+          value="${esc(record.provider ?? "")}"
           placeholder="e.g. SBI Mutual Fund"
         >
-
       </label>
 
 
       <label>
-
         Scheme
-
         <input
-          name="scheme"
           type="text"
+          name="scheme"
           required
-          value="${esc(
-            record.scheme ?? ""
-          )}"
+          value="${esc(record.scheme ?? "")}"
           placeholder="e.g. SBI Bluechip Fund"
         >
-
       </label>
 
 
       <label>
-
         Investment Type
-
         <input
-          name="investment_type"
           type="text"
+          name="investment_type"
           required
-          value="${esc(
-            record.investment_type ?? ""
-          )}"
+          value="${esc(record.investment_type ?? "")}"
           placeholder="e.g. Mutual Fund"
         >
-
       </label>
 
 
       <label>
-
         Invested Value
-
         <input
+          type="number"
           name="invested_value"
-          type="number"
           min="0"
           step="0.01"
           required
-          value="${
-            record.invested_value ?? ""
-          }"
-          placeholder="0"
+          value="${record.invested_value ?? ""}"
+          placeholder="e.g. 50000"
         >
-
       </label>
 
 
       <label>
-
         Current Value
-
         <input
-          name="current_value"
           type="number"
+          name="current_value"
           min="0"
           step="0.01"
           required
-          value="${
-            record.current_value ?? ""
-          }"
-          placeholder="0"
+          value="${record.current_value ?? ""}"
+          placeholder="e.g. 57500"
         >
-
       </label>
 
 
       <label>
-
         Status
-
         <select
           name="status"
           required
         >
-
           <option value="">
             Select status
           </option>
 
           <option
             value="Active"
-            ${
-              record.status === "Active"
-                ? "selected"
-                : ""
-            }
+            ${record.status === "Active" ? "selected" : ""}
           >
             Active
           </option>
 
           <option
             value="Matured"
-            ${
-              record.status === "Matured"
-                ? "selected"
-                : ""
-            }
+            ${record.status === "Matured" ? "selected" : ""}
           >
             Matured
           </option>
 
           <option
             value="Closed"
-            ${
-              record.status === "Closed"
-                ? "selected"
-                : ""
-            }
+            ${record.status === "Closed" ? "selected" : ""}
           >
             Closed
           </option>
+        </select>
+      </label>
 
+    `;
+
+
+  /* =====================================================
+     TASK
+     ===================================================== */
+
+  } else if (isTask) {
+
+    fieldsHTML = `
+
+      <label>
+        Title
+        <input
+          type="text"
+          name="title"
+          required
+          value="${esc(record.title ?? "")}"
+          placeholder="e.g. Call Rahul regarding SIP"
+        >
+      </label>
+
+
+      <label>
+        Description
+
+        <textarea
+          name="description"
+          required
+          rows="4"
+          placeholder="e.g. Discuss investment plan and required documents"
+        >${esc(record.description ?? "")}</textarea>
+
+      </label>
+
+
+      <label>
+        Priority
+
+        <select
+          name="priority"
+          required
+        >
+          <option value="">
+            Select priority
+          </option>
+
+          <option
+            value="Low"
+            ${record.priority === "Low" ? "selected" : ""}
+          >
+            Low
+          </option>
+
+          <option
+            value="Medium"
+            ${record.priority === "Medium" ? "selected" : ""}
+          >
+            Medium
+          </option>
+
+          <option
+            value="High"
+            ${record.priority === "High" ? "selected" : ""}
+          >
+            High
+          </option>
+        </select>
+
+      </label>
+
+
+      <label>
+        Due Date
+
+        <input
+          type="date"
+          name="due_date"
+          required
+          value="${esc(record.due_date ?? "")}"
+        >
+
+      </label>
+
+
+      <label>
+        Status
+
+        <select
+          name="status"
+          required
+        >
+          <option value="">
+            Select status
+          </option>
+
+          <option
+            value="Pending"
+            ${record.status === "Pending" ? "selected" : ""}
+          >
+            Pending
+          </option>
+
+          <option
+            value="In Progress"
+            ${record.status === "In Progress" ? "selected" : ""}
+          >
+            In Progress
+          </option>
+
+          <option
+            value="Completed"
+            ${record.status === "Completed" ? "selected" : ""}
+          >
+            Completed
+          </option>
         </select>
 
       </label>
@@ -1564,213 +1556,78 @@ function form(m, record = {}) {
     `;
 
 
-  /* =======================================================
-     TASK
-     ======================================================= */
-
-  } else if (isTask) {
-
-    fieldsHTML = `
-
-      <label>
-
-        Title
-
-        <input
-          name="title"
-          type="text"
-          required
-          value="${esc(
-            record.title ?? ""
-          )}"
-          placeholder="e.g. Call client about SIP"
-        >
-
-      </label>
-
-
-      <label>
-
-        Description
-
-        <textarea
-          name="description"
-          required
-          rows="4"
-          placeholder="Add task details"
-        >${esc(
-          record.description ?? ""
-        )}</textarea>
-
-      </label>
-
-
-      <label>
-
-        Priority
-
-        <input
-          name="priority"
-          type="text"
-          required
-          value="${esc(
-            record.priority ?? ""
-          )}"
-          placeholder="e.g. High"
-          list="task-priority-options"
-        >
-
-        <datalist
-          id="task-priority-options"
-        >
-          <option value="Low"></option>
-          <option value="Medium"></option>
-          <option value="High"></option>
-        </datalist>
-
-      </label>
-
-
-      <label>
-
-        Due Date
-
-        <input
-          name="due_date"
-          type="date"
-          required
-          value="${esc(
-            record.due_date ?? ""
-          )}"
-        >
-
-      </label>
-
-
-      <label>
-
-        Status
-
-        <input
-          name="status"
-          type="text"
-          required
-          value="${esc(
-            record.status ?? ""
-          )}"
-          placeholder="e.g. Pending"
-          list="task-status-options"
-        >
-
-        <datalist
-          id="task-status-options"
-        >
-          <option value="Pending"></option>
-          <option value="In Progress"></option>
-          <option value="Completed"></option>
-        </datalist>
-
-      </label>
-
-    `;
-
-
-  /* =======================================================
-     COMMUNICATIONS / OTHER MODULES
-     ======================================================= */
+  /* =====================================================
+     COMMUNICATIONS / OTHER
+     ===================================================== */
 
   } else {
 
-    fieldsHTML =
-      m.fields
-        .map(
-          (f, i) => `
+    fieldsHTML = m.fields
+      .map(
+        (f, i) => `
+          <label>
+            ${m.labels[i]}
 
-            <label>
-
-              ${m.labels[i]}
-
-              <input
-                name="${f}"
-                type="${
-                  f.includes("date")
-                    ? "date"
-                    : "text"
-                }"
-                required
-                value="${esc(
-                  record[f] ?? ""
-                )}"
-              >
-
-            </label>
-
-          `
-        )
-        .join("");
-
+            <input
+              type="${f.includes("date") ? "date" : "text"}"
+              name="${f}"
+              required
+              value="${esc(record[f] ?? "")}"
+              placeholder="Enter ${m.labels[i].toLowerCase()}"
+            >
+          </label>
+        `
+      )
+      .join("");
   }
 
 
-  /* =======================================================
-     REMOVE ANY EXISTING MODAL
-     ======================================================= */
+  /* =====================================================
+     REMOVE OLD MODAL
+     ===================================================== */
 
   document
     .querySelectorAll(".modal")
-    .forEach(
-      existingModal =>
-        existingModal.remove()
-    );
+    .forEach(modal => modal.remove());
 
 
-  /* =======================================================
+  /* =====================================================
      FORM TITLE
-     ======================================================= */
+     ===================================================== */
 
   const formTitle =
-    isInvestment
-      ? "Investment"
-      : isClient
-        ? "Client"
-        : isLead
-          ? "Lead"
+    isClient
+      ? "Client"
+      : isLead
+        ? "Lead"
+        : isInvestment
+          ? "Investment"
           : isTask
             ? "Task"
             : m.title.slice(0, -1);
 
 
-  /* =======================================================
+  /* =====================================================
      CREATE MODAL
-     ======================================================= */
+     ===================================================== */
 
   document.body.insertAdjacentHTML(
     "beforeend",
     `
-
       <div class="modal">
 
         <div>
 
           <h2>
-
-            ${
-              record.id
-                ? "Edit"
-                : "Add"
-            }
-
+            ${record.id ? "Edit" : "Add"}
             ${formTitle}
-
           </h2>
 
 
           <form id="record-form">
 
             <div class="form-grid">
-
               ${fieldsHTML}
-
             </div>
 
 
@@ -1789,11 +1646,7 @@ function form(m, record = {}) {
                 type="submit"
                 class="button"
               >
-                ${
-                  record.id
-                    ? "Update"
-                    : "Save"
-                }
+                ${record.id ? "Update" : "Save"}
               </button>
 
             </div>
@@ -1803,257 +1656,164 @@ function form(m, record = {}) {
         </div>
 
       </div>
-
     `
   );
 
 
-  /* =======================================================
-     SAFELY GET CREATED MODAL
-     ======================================================= */
+  /* =====================================================
+     GET MODAL SAFELY
+     ===================================================== */
 
   const modals =
-    document.querySelectorAll(
-      ".modal"
-    );
+    document.querySelectorAll(".modal");
 
   const modal =
     modals[modals.length - 1];
 
-
   if (!modal) {
-
-    console.error(
-      "Modal could not be created."
-    );
-
-    toast(
-      "Unable to open form"
-    );
-
+    toast("Unable to open form");
     return;
   }
 
 
   const closeBtn =
-    modal.querySelector(
-      "[data-close]"
-    );
+    modal.querySelector("[data-close]");
 
   const recordForm =
-    modal.querySelector(
-      "#record-form"
-    );
+    modal.querySelector("#record-form");
 
-
-  if (
-    !closeBtn ||
-    !recordForm
-  ) {
-
-    console.error(
-      "Modal controls missing",
-      {
-        closeBtn,
-        recordForm
-      }
-    );
-
-    toast(
-      "Unable to initialize form"
-    );
-
+  if (!closeBtn || !recordForm) {
+    toast("Unable to initialize form");
     return;
   }
 
 
-  /* =======================================================
+  /* =====================================================
      CLOSE
-     ======================================================= */
+     ===================================================== */
 
   closeBtn.onclick = () => {
     modal.remove();
   };
 
 
-  /* =======================================================
+  /* =====================================================
      SUBMIT
-     ======================================================= */
+     ===================================================== */
 
-  recordForm.onsubmit =
-    async e => {
+  recordForm.onsubmit = async e => {
 
-      e.preventDefault();
+    e.preventDefault();
 
-
-      const v =
-        Object.fromEntries(
-          new FormData(
-            recordForm
-          )
-        );
+    const v =
+      Object.fromEntries(
+        new FormData(recordForm)
+      );
 
 
-      /* =====================================================
-         NUMERIC FIELDS
-         ===================================================== */
+    /* ===================================================
+       NUMERIC INVESTMENT VALUES
+       =================================================== */
 
-      if (
-        "invested_value" in v
-      ) {
+    if ("invested_value" in v) {
+      v.invested_value =
+        Number(v.invested_value);
+    }
 
-        v.invested_value =
-          Number(
-            v.invested_value
-          );
-
-      }
-
-
-      if (
-        "current_value" in v
-      ) {
-
-        v.current_value =
-          Number(
-            v.current_value
-          );
-
-      }
+    if ("current_value" in v) {
+      v.current_value =
+        Number(v.current_value);
+    }
 
 
-      /* =====================================================
-         USER OWNERSHIP
-         ===================================================== */
+    /* ===================================================
+       OWNERSHIP
+       =================================================== */
+
+    if (
+      !record.id &&
+      profile?.role !== "ADMIN"
+    ) {
 
       if (
-        !record.id &&
-        profile?.role !== "ADMIN"
+        [
+          "clients",
+          "leads",
+          "investments"
+        ].includes(m.table)
       ) {
+        v.advisor_id = user.id;
+      }
 
-        if (
-          [
-            "clients",
-            "leads",
-            "investments"
-          ].includes(
-            m.table
-          )
-        ) {
+      if (m.table === "tasks") {
+        v.assigned_user_id = user.id;
+      }
 
-          v.advisor_id =
-            user.id;
-
-        }
+      if (m.table === "communications") {
+        v.user_id = user.id;
+      }
+    }
 
 
-        if (
-          m.table === "tasks"
-        ) {
+    /* ===================================================
+       SAVE
+       =================================================== */
 
-          v.assigned_user_id =
-            user.id;
+    try {
 
-        }
+      const c = await db();
 
+      let result;
 
-        if (
-          m.table ===
-          "communications"
-        ) {
+      if (record.id) {
 
-          v.user_id =
-            user.id;
+        result =
+          await c
+            .from(m.table)
+            .update(v)
+            .eq("id", record.id);
 
-        }
+      } else {
+
+        result =
+          await c
+            .from(m.table)
+            .insert(v);
 
       }
 
 
-      /* =====================================================
-         SAVE
-         ===================================================== */
-
-      try {
-
-        const c =
-          await db();
-
-        let result;
-
-
-        if (
-          record.id
-        ) {
-
-          result =
-            await c
-              .from(
-                m.table
-              )
-              .update(v)
-              .eq(
-                "id",
-                record.id
-              );
-
-        } else {
-
-          result =
-            await c
-              .from(
-                m.table
-              )
-              .insert(v);
-
-        }
-
-
-        if (
-          result.error
-        ) {
-
-          throw result.error;
-
-        }
-
-
-        /* ===================================================
-           SUCCESS
-           =================================================== */
-
-        modal.remove();
-
-
-        toast(
-          record.id
-            ? `${formTitle} updated successfully`
-            : `${formTitle} added successfully`
-        );
-
-
-        await render();
-
-
-      } catch (error) {
-
-        console.error(
-          `${formTitle} save error:`,
-          error
-        );
-
-
-        toast(
-          error.message ||
-          `Unable to save ${formTitle.toLowerCase()}`
-        );
-
+      if (result.error) {
+        throw result.error;
       }
 
-    };
 
+      modal.remove();
+
+      toast(
+        record.id
+          ? `${formTitle} updated successfully`
+          : `${formTitle} added successfully`
+      );
+
+
+      await render();
+
+
+    } catch (error) {
+
+      console.error(
+        `${formTitle} save error:`,
+        error
+      );
+
+      toast(
+        error.message ||
+        `Unable to save ${formTitle.toLowerCase()}`
+      );
+    }
+  };
 }
-
 
 /* =========================================================
    RENDER
