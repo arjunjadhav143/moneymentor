@@ -1,23 +1,64 @@
 import { db, requireUser } from "./supabase.js";
 
+
+/* =========================================================
+   MODULES
+   ========================================================= */
+
 const modules = {
+
   clients: {
     title: "Clients",
     table: "clients",
-    fields: ["full_name", "mobile", "email", "city", "risk_profile", "status"],
-    labels: ["Name", "Mobile", "Email", "City", "Risk profile", "Status"]
+
+    fields: [
+      "full_name",
+      "mobile",
+      "email",
+      "city",
+      "risk_profile",
+      "status"
+    ],
+
+    labels: [
+      "Name",
+      "Mobile",
+      "Email",
+      "City",
+      "Risk profile",
+      "Status"
+    ]
   },
+
 
   leads: {
     title: "Leads",
     table: "leads",
-    fields: ["full_name", "mobile", "email", "source", "product_interest", "status"],
-    labels: ["Name", "Mobile", "Email", "Source", "Product interest", "Status"]
+
+    fields: [
+      "full_name",
+      "mobile",
+      "email",
+      "source",
+      "product_interest",
+      "status"
+    ],
+
+    labels: [
+      "Name",
+      "Mobile",
+      "Email",
+      "Source",
+      "Product interest",
+      "Status"
+    ]
   },
+
 
   investments: {
     title: "Investments",
     table: "investments",
+
     fields: [
       "product",
       "provider",
@@ -26,6 +67,7 @@ const modules = {
       "current_value",
       "status"
     ],
+
     labels: [
       "Product",
       "Provider",
@@ -36,36 +78,209 @@ const modules = {
     ]
   },
 
+
   tasks: {
     title: "Tasks",
     table: "tasks",
-    fields: ["title", "description", "priority", "due_date", "status"],
-    labels: ["Title", "Description", "Priority", "Due date", "Status"]
+
+    fields: [
+      "title",
+      "description",
+      "priority",
+      "due_date",
+      "status"
+    ],
+
+    labels: [
+      "Title",
+      "Description",
+      "Priority",
+      "Due date",
+      "Status"
+    ]
   },
+
 
   communications: {
     title: "Communications",
     table: "communications",
-    fields: ["channel", "direction", "message", "status"],
-    labels: ["Channel", "Direction", "Message", "Status"]
+
+    fields: [
+      "channel",
+      "direction",
+      "message",
+      "status"
+    ],
+
+    labels: [
+      "Channel",
+      "Direction",
+      "Message",
+      "Status"
+    ]
   }
+
 };
+
 
 let active = "dashboard";
 let q = "";
 let user;
 let profile;
 
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+
 const esc = s =>
-  String(s ?? "").replace(/[&<>'"]/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "'": "&#39;",
-    '"': "&quot;"
-  }[c]));
+  String(s ?? "").replace(
+    /[&<>'"]/g,
+    c => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "'": "&#39;",
+      '"': "&quot;"
+    }[c])
+  );
+
+
+const money = value =>
+  new Intl.NumberFormat(
+    "en-IN",
+    {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0
+    }
+  ).format(
+    Number(value || 0)
+  );
+
+
+const dateKey = value =>
+  value
+    ? new Date(value).toLocaleDateString(
+        "en-IN",
+        {
+          day: "numeric",
+          month: "short"
+        }
+      )
+    : "—";
+
+
+function toast(t) {
+
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `<div class="toast">${esc(t)}</div>`
+  );
+
+  setTimeout(() => {
+
+    document
+      .querySelector(".toast")
+      ?.remove();
+
+  }, 3000);
+
+}
+
+
+function chartRows(
+  items,
+  valueKey,
+  labelKey,
+  empty = "No data yet"
+) {
+
+  if (!items.length) {
+
+    return `
+      <div class="empty chart-empty">
+        ${empty}
+      </div>
+    `;
+
+  }
+
+
+  const max =
+    Math.max(
+      ...items.map(
+        x =>
+          Number(
+            x[valueKey] || 0
+          )
+      ),
+      1
+    );
+
+
+  return `
+    <div class="bar-chart">
+
+      ${items
+        .map(
+          x => `
+
+            <div class="bar-row">
+
+              <span>
+                ${esc(
+                  x[labelKey]
+                )}
+              </span>
+
+              <div class="bar-track">
+
+                <i
+                  style="
+                    width:${
+                      Math.max(
+                        3,
+                        Number(
+                          x[valueKey] || 0
+                        ) /
+                          max *
+                          100
+                      )
+                    }%
+                  "
+                ></i>
+
+              </div>
+
+              <b>
+                ${
+                  Number(
+                    x[valueKey] || 0
+                  ).toLocaleString(
+                    "en-IN"
+                  )
+                }
+              </b>
+
+            </div>
+
+          `
+        )
+        .join("")}
+
+    </div>
+  `;
+
+}
+
+
+/* =========================================================
+   SHELL
+   ========================================================= */
 
 function shell(body) {
+
   const navItems = [
     "dashboard",
     ...Object.keys(modules),
@@ -73,41 +288,74 @@ function shell(body) {
     "settings"
   ];
 
+
   return `
+
     <div class="shell">
 
       <aside class="sidebar">
 
-        <a class="brand" href="dashboard.html">
-          <b>MM</b> Money Mentor
+        <a
+          class="brand"
+          href="dashboard.html"
+        >
+          <b>MM</b>
+          Money Mentor
         </a>
+
 
         <nav class="nav-list">
 
           ${navItems
             .map(
               x => `
+
                 <button
-                  class="nav-btn ${active === x ? "active" : ""}"
+                  class="
+                    nav-btn
+                    ${
+                      active === x
+                        ? "active"
+                        : ""
+                    }
+                  "
                   data-nav="${x}"
                 >
-                  ${x[0].toUpperCase() + x.slice(1)}
+                  ${
+                    x[0].toUpperCase() +
+                    x.slice(1)
+                  }
                 </button>
+
               `
             )
             .join("")}
 
+
           <a
             href="./import-data.html"
-            class="nav-btn ${active === "import" ? "active" : ""}"
+            class="
+              nav-btn
+              ${
+                active === "import"
+                  ? "active"
+                  : ""
+              }
+            "
           >
+
             <span>📥</span>
-            <span>Import Data</span>
+
+            <span>
+              Import Data
+            </span>
+
           </a>
 
         </nav>
 
       </aside>
+
 
       <section class="workspace">
 
@@ -119,15 +367,22 @@ function shell(body) {
             value="${esc(q)}"
           >
 
+
           <div class="topbar-actions">
 
             <a
               href="./import-data.html"
               class="button ghost topbar-btn"
             >
+
               <span>📥</span>
-              <span>Import Data</span>
+
+              <span>
+                Import Data
+              </span>
+
             </a>
+
 
             <button
               class="action"
@@ -140,100 +395,20 @@ function shell(body) {
 
         </header>
 
+
         <main class="content">
+
           ${body}
+
         </main>
 
       </section>
 
     </div>
+
   `;
+
 }
-
-function toast(t) {
-  document.body.insertAdjacentHTML(
-    "beforeend",
-    `<div class="toast">${esc(t)}</div>`
-  );
-
-  setTimeout(() => {
-    document.querySelector(".toast")?.remove();
-  }, 3000);
-}
-
-const money = value =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0
-  }).format(Number(value || 0));
-
-const dateKey = value =>
-  value
-    ? new Date(value).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short"
-      })
-    : "—";
-
-const chartRows = (
-  items,
-  valueKey,
-  labelKey,
-  empty = "No data yet"
-) => {
-  if (!items.length) {
-    return `
-      <div class="empty chart-empty">
-        ${empty}
-      </div>
-    `;
-  }
-
-  const max = Math.max(
-    ...items.map(x => Number(x[valueKey] || 0)),
-    1
-  );
-
-  return `
-    <div class="bar-chart">
-
-      ${items
-        .map(
-          x => `
-            <div class="bar-row">
-
-              <span>
-                ${esc(x[labelKey])}
-              </span>
-
-              <div class="bar-track">
-                <i
-                  style="
-                    width:${Math.max(
-                      3,
-                      Number(x[valueKey] || 0) /
-                        max *
-                        100
-                    )}%
-                  "
-                ></i>
-              </div>
-
-              <b>
-                ${Number(
-                  x[valueKey] || 0
-                ).toLocaleString("en-IN")}
-              </b>
-
-            </div>
-          `
-        )
-        .join("")}
-
-    </div>
-  `;
-};
 
 
 /* =========================================================
@@ -241,149 +416,575 @@ const chartRows = (
    ========================================================= */
 
 async function dashboard() {
-  const c = await db();
 
-  const today = new Date()
-    .toISOString()
-    .slice(0, 10);
+  const c =
+    await db();
+
+
+  const today =
+    new Date()
+      .toISOString()
+      .slice(0, 10);
+
 
   const [
-    clients,
-    leads,
-    investments,
-    tasks,
-    overdue,
-    recentTransactions,
-    leadRows
+
+    clientsCount,
+
+    clientRows,
+
+    leadsCount,
+
+    leadRows,
+
+    investmentRows,
+
+    openTasks,
+
+    overdueTasks,
+
+    taskRows,
+
+    transactionRows
+
   ] = await Promise.all([
+
+
     c
       .from("clients")
-      .select("id", {
-        count: "exact",
-        head: true
-      }),
+      .select(
+        "id",
+        {
+          count: "exact",
+          head: true
+        }
+      ),
+
+
+    c
+      .from("clients")
+      .select(
+        "risk_profile,status"
+      ),
+
 
     c
       .from("leads")
-      .select("id", {
-        count: "exact",
-        head: true
-      }),
+      .select(
+        "id",
+        {
+          count: "exact",
+          head: true
+        }
+      ),
+
+
+    c
+      .from("leads")
+      .select(
+        "status,source"
+      ),
+
 
     c
       .from("investments")
       .select(
-        "invested_value,current_value"
+        "product,invested_value,current_value,status"
       ),
 
-    c
-      .from("tasks")
-      .select("id", {
-        count: "exact",
-        head: true
-      })
-      .neq("status", "Completed"),
 
     c
       .from("tasks")
-      .select("id", {
-        count: "exact",
-        head: true
-      })
-      .lt("due_date", today)
-      .neq("status", "Completed"),
+      .select(
+        "id",
+        {
+          count: "exact",
+          head: true
+        }
+      )
+      .neq(
+        "status",
+        "Completed"
+      ),
+
+
+    c
+      .from("tasks")
+      .select(
+        "id",
+        {
+          count: "exact",
+          head: true
+        }
+      )
+      .lt(
+        "due_date",
+        today
+      )
+      .neq(
+        "status",
+        "Completed"
+      ),
+
+
+    c
+      .from("tasks")
+      .select(
+        "priority,status,due_date"
+      ),
+
 
     c
       .from("transactions")
       .select(
         "transaction_date,amount,merchant_city"
       )
-      .order("transaction_date", {
-        ascending: false
-      })
-      .limit(6),
+      .order(
+        "transaction_date",
+        {
+          ascending: false
+        }
+      )
+      .limit(1000)
 
-    c
-      .from("leads")
-      .select("status")
   ]);
 
+
   const failures = [
-    clients,
-    leads,
-    investments,
-    tasks,
-    overdue,
-    recentTransactions,
-    leadRows
-  ].find(x => x.error);
+
+    clientsCount,
+    clientRows,
+    leadsCount,
+    leadRows,
+    investmentRows,
+    openTasks,
+    overdueTasks,
+    taskRows,
+    transactionRows
+
+  ].find(
+    x => x.error
+  );
+
 
   if (failures) {
     throw failures.error;
   }
 
-  const totals = (
-    investments.data || []
-  ).reduce(
-    (a, x) => ({
-      invested:
-        a.invested +
-        Number(
-          x.invested_value || 0
-        ),
 
-      current:
-        a.current +
-        Number(
-          x.current_value || 0
-        )
-    }),
-    {
-      invested: 0,
-      current: 0
-    }
-  );
+  const clients =
+    clientRows.data || [];
 
-  const byStatus = Object.values(
-    (leadRows.data || []).reduce(
-      (a, row) => {
+
+  const leads =
+    leadRows.data || [];
+
+
+  const investments =
+    investmentRows.data || [];
+
+
+  const tasks =
+    taskRows.data || [];
+
+
+  const transactions =
+    transactionRows.data || [];
+
+
+  /* =======================================================
+     PORTFOLIO TOTALS
+     ======================================================= */
+
+  const totals =
+    investments.reduce(
+      (a, x) => ({
+
+        invested:
+          a.invested +
+          Number(
+            x.invested_value || 0
+          ),
+
+        current:
+          a.current +
+          Number(
+            x.current_value || 0
+          )
+
+      }),
+
+      {
+        invested: 0,
+        current: 0
+      }
+    );
+
+
+  const gain =
+    totals.current -
+    totals.invested;
+
+
+  /* =======================================================
+     CLIENT RISK
+     ======================================================= */
+
+  const clientRiskMap =
+    clients.reduce(
+      (map, row) => {
+
+        const key =
+          row.risk_profile ||
+          "Unspecified";
+
+        map[key] =
+          (map[key] || 0) +
+          1;
+
+        return map;
+
+      },
+      {}
+    );
+
+
+  const clientRiskLabels =
+    Object.keys(
+      clientRiskMap
+    );
+
+
+  const clientRiskValues =
+    Object.values(
+      clientRiskMap
+    );
+
+
+  /* =======================================================
+     LEAD STATUS
+     ======================================================= */
+
+  const leadStatusMap =
+    leads.reduce(
+      (map, row) => {
 
         const key =
           row.status ||
           "Unspecified";
 
-        a[key] = {
-          status: key,
-          count:
-            (a[key]?.count || 0) + 1
-        };
+        map[key] =
+          (map[key] || 0) +
+          1;
 
-        return a;
+        return map;
 
       },
       {}
+    );
+
+
+  const leadStatusLabels =
+    Object.keys(
+      leadStatusMap
+    );
+
+
+  const leadStatusValues =
+    Object.values(
+      leadStatusMap
+    );
+
+
+  /* =======================================================
+     TASK PRIORITY
+     ======================================================= */
+
+  const taskPriorityMap =
+    tasks.reduce(
+      (map, row) => {
+
+        const key =
+          row.priority ||
+          "Unspecified";
+
+        map[key] =
+          (map[key] || 0) +
+          1;
+
+        return map;
+
+      },
+      {}
+    );
+
+
+  /* =======================================================
+     INVESTMENT BY PRODUCT
+     ======================================================= */
+
+  const investmentByProduct =
+    Object.values(
+
+      investments.reduce(
+        (map, row) => {
+
+          const key =
+            row.product ||
+            "Other";
+
+
+          if (!map[key]) {
+
+            map[key] = {
+
+              product: key,
+
+              invested: 0,
+
+              current: 0
+
+            };
+
+          }
+
+
+          map[key].invested +=
+            Number(
+              row.invested_value || 0
+            );
+
+
+          map[key].current +=
+            Number(
+              row.current_value || 0
+            );
+
+
+          return map;
+
+        },
+        {}
+      )
+
     )
+      .sort(
+        (a, b) =>
+          b.current -
+          a.current
+      )
+      .slice(
+        0,
+        8
+      );
+
+
+  /* =======================================================
+     TRANSACTION BY DAY
+     ======================================================= */
+
+  const transactionByDayMap =
+    {};
+
+
+  transactions.forEach(
+    row => {
+
+      if (
+        !row.transaction_date
+      ) {
+        return;
+      }
+
+
+      const day =
+        String(
+          row.transaction_date
+        ).slice(
+          0,
+          10
+        );
+
+
+      transactionByDayMap[day] =
+        (
+          transactionByDayMap[day] ||
+          0
+        ) +
+        Math.abs(
+          Number(
+            row.amount || 0
+          )
+        );
+
+    }
   );
+
+
+  const transactionDays =
+    Object.keys(
+      transactionByDayMap
+    )
+      .sort()
+      .slice(
+        -30
+      );
+
+
+  const recentTransactions =
+    transactions.slice(
+      0,
+      8
+    );
+
+
+  /* =======================================================
+     CHART DATA
+     ======================================================= */
+
+  window.__moneyMentorDashboardData = {
+
+    clientRiskLabels,
+
+    clientRiskValues,
+
+
+    leadStatusLabels,
+
+    leadStatusValues,
+
+
+    taskPriorityLabels:
+      Object.keys(
+        taskPriorityMap
+      ),
+
+    taskPriorityValues:
+      Object.values(
+        taskPriorityMap
+      ),
+
+
+    investmentLabels:
+      investmentByProduct.map(
+        x => x.product
+      ),
+
+
+    investmentInvested:
+      investmentByProduct.map(
+        x => x.invested
+      ),
+
+
+    investmentCurrent:
+      investmentByProduct.map(
+        x => x.current
+      ),
+
+
+    transactionLabels:
+      transactionDays.map(
+        day =>
+          new Date(
+            `${day}T00:00:00`
+          ).toLocaleDateString(
+            "en-IN",
+            {
+              day: "numeric",
+              month: "short"
+            }
+          )
+      ),
+
+
+    transactionValues:
+      transactionDays.map(
+        day =>
+          transactionByDayMap[
+            day
+          ]
+      ),
+
+
+    transactionCount:
+      transactions.length,
+
+
+    recentTransactions,
+
+
+    lastUpdated:
+      new Date().toLocaleTimeString(
+        "en-IN",
+        {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        }
+      )
+
+  };
+
+
+  /* =======================================================
+     DASHBOARD HTML
+     ======================================================= */
 
   return shell(`
 
-    <div class="page-head">
+    <div class="mm-dashboard-head">
+
 
       <div>
 
+        <div class="mm-live-row">
+
+          <span
+            class="mm-live-dot"
+          ></span>
+
+
+          <span
+            class="mm-live-text"
+            id="realtime-status"
+          >
+            LIVE REAL-TIME
+          </span>
+
+
+          <span
+            class="mm-updated"
+            id="dashboard-updated"
+          >
+            Updated
+            ${esc(
+              window
+                .__moneyMentorDashboardData
+                .lastUpdated
+            )}
+          </span>
+
+        </div>
+
+
         <h1>
-          Business overview
+          Money Mentor Dashboard
         </h1>
 
+
         <p>
-          Live CRM data for
+          Real-time CRM, portfolio
+          and activity overview for
+          your
           ${esc(
-            profile?.role || "your"
-          )}
-          workspace.
+            profile?.role ||
+            "workspace"
+          )}.
         </p>
 
       </div>
+
 
       <div class="quick-actions">
 
@@ -394,12 +995,14 @@ async function dashboard() {
           + Client
         </button>
 
+
         <button
           class="button ghost"
           data-add="leads"
         >
           + Lead
         </button>
+
 
         <button
           class="button ghost"
@@ -408,6 +1011,7 @@ async function dashboard() {
           + Investment
         </button>
 
+
         <button
           class="button ghost"
           data-add="communications"
@@ -415,142 +1019,484 @@ async function dashboard() {
           + Communication
         </button>
 
-        <button
-          class="button ghost"
-          data-nav="reports"
-        >
-          View reports
-        </button>
+      </div>
+
+    </div>
+
+
+    <!-- ===================================================
+         KPI CARDS
+         =================================================== -->
+
+    <div class="mm-kpi-grid">
+
+
+      <div class="mm-kpi mm-kpi-purple">
+
+        <div class="mm-kpi-icon">
+          👥
+        </div>
+
+
+        <div>
+
+          <span>
+            Total Clients
+          </span>
+
+
+          <strong>
+            ${clientsCount.count ?? 0}
+          </strong>
+
+
+          <small>
+            ${
+              clients.filter(
+                x =>
+                  String(
+                    x.status || ""
+                  ).toLowerCase() ===
+                  "active"
+              ).length
+            }
+            active profiles
+          </small>
+
+        </div>
+
+      </div>
+
+
+      <div class="mm-kpi mm-kpi-blue">
+
+        <div class="mm-kpi-icon">
+          🎯
+        </div>
+
+
+        <div>
+
+          <span>
+            Leads
+          </span>
+
+
+          <strong>
+            ${leadsCount.count ?? 0}
+          </strong>
+
+
+          <small>
+            ${
+              leads.filter(
+                x =>
+                  String(
+                    x.status || ""
+                  ).toLowerCase() !==
+                  "lost"
+              ).length
+            }
+            open opportunities
+          </small>
+
+        </div>
+
+      </div>
+
+
+      <div class="mm-kpi mm-kpi-green">
+
+        <div class="mm-kpi-icon">
+          💰
+        </div>
+
+
+        <div>
+
+          <span>
+            Portfolio Value
+          </span>
+
+
+          <strong>
+            ${money(
+              totals.current
+            )}
+          </strong>
+
+
+          <small>
+            Invested
+            ${money(
+              totals.invested
+            )}
+          </small>
+
+        </div>
+
+      </div>
+
+
+      <div
+        class="
+          mm-kpi
+          ${
+            gain >= 0
+              ? "mm-kpi-teal"
+              : "mm-kpi-red"
+          }
+        "
+      >
+
+        <div class="mm-kpi-icon">
+          ${
+            gain >= 0
+              ? "📈"
+              : "📉"
+          }
+        </div>
+
+
+        <div>
+
+          <span>
+            Gain / Loss
+          </span>
+
+
+          <strong>
+            ${money(gain)}
+          </strong>
+
+
+          <small>
+            ${
+              totals.invested
+                ? (
+                    (
+                      gain /
+                      totals.invested
+                    ) *
+                    100
+                  ).toFixed(2)
+                : "0.00"
+            }%
+            return
+          </small>
+
+        </div>
+
+      </div>
+
+
+      <div class="mm-kpi mm-kpi-orange">
+
+        <div class="mm-kpi-icon">
+          ✅
+        </div>
+
+
+        <div>
+
+          <span>
+            Open Tasks
+          </span>
+
+
+          <strong>
+            ${openTasks.count ?? 0}
+          </strong>
+
+
+          <small>
+            ${overdueTasks.count ?? 0}
+            overdue
+          </small>
+
+        </div>
+
+      </div>
+
+
+      <div class="mm-kpi mm-kpi-pink">
+
+        <div class="mm-kpi-icon">
+          💳
+        </div>
+
+
+        <div>
+
+          <span>
+            Transactions
+          </span>
+
+
+          <strong>
+            ${transactions.length.toLocaleString("en-IN")}
+          </strong>
+
+
+          <small>
+            Last 1,000 imported
+          </small>
+
+        </div>
 
       </div>
 
     </div>
 
 
-    <div class="grid">
+    <!-- ===================================================
+         CHARTS
+         =================================================== -->
 
-      <div class="card">
-
-        <div class="metric">
-          Total clients
-        </div>
-
-        <div class="number">
-          ${clients.count ?? 0}
-        </div>
-
-      </div>
+    <div
+      class="
+        mm-chart-grid
+        mm-chart-grid-main
+      "
+    >
 
 
-      <div class="card">
+      <!-- Portfolio -->
 
-        <div class="metric">
-          Open leads
-        </div>
+      <div
+        class="
+          card
+          mm-chart-card
+          mm-span-2
+        "
+      >
 
-        <div class="number">
-          ${leads.count ?? 0}
-        </div>
-
-      </div>
-
-
-      <div class="card">
-
-        <div class="metric">
-          Portfolio value
-        </div>
-
-        <div class="number money-number">
-          ${money(totals.current)}
-        </div>
-
-        <small class="metric">
-          Invested
-          ${money(totals.invested)}
-        </small>
-
-      </div>
-
-
-      <div class="card">
-
-        <div class="metric">
-          Open tasks
-        </div>
-
-        <div class="number">
-          ${tasks.count ?? 0}
-        </div>
-
-        <small
-          class="metric ${
-            overdue.count
-              ? "danger-text"
-              : ""
-          }"
-        >
-          ${overdue.count ?? 0}
-          overdue
-        </small>
-
-      </div>
-
-    </div>
-
-
-    <div class="grid two">
-
-      <div class="card">
-
-        <div class="card-title">
+        <div class="mm-chart-head">
 
           <div>
 
             <h3>
-              Lead pipeline
+              Portfolio Performance
             </h3>
 
-            <p class="metric">
-              Leads grouped by live status
+            <p>
+              Invested vs current value
+              by product
             </p>
 
           </div>
 
-          <button
-            class="action"
-            data-nav="leads"
+
+          <span
+            class="mm-chart-badge"
           >
-            Manage leads
-          </button>
+            ₹ VALUE
+          </span>
 
         </div>
 
-        ${chartRows(
-          byStatus,
-          "count",
-          "status",
-          "No leads recorded yet."
-        )}
+
+        <div
+          class="
+            mm-chart-wrap
+            mm-tall
+          "
+        >
+
+          <canvas
+            id="portfolioChart"
+          ></canvas>
+
+        </div>
 
       </div>
 
 
-      <div class="card">
+      <!-- Risk -->
 
-        <div class="card-title">
+      <div
+        class="
+          card
+          mm-chart-card
+        "
+      >
+
+        <div class="mm-chart-head">
 
           <div>
 
             <h3>
-              Recent transactions
+              Client Risk Profile
             </h3>
 
-            <p class="metric">
-              Latest imported activity
+            <p>
+              Current client distribution
             </p>
 
           </div>
+
+        </div>
+
+
+        <div class="mm-chart-wrap">
+
+          <canvas
+            id="riskChart"
+          ></canvas>
+
+        </div>
+
+      </div>
+
+
+      <!-- Leads -->
+
+      <div
+        class="
+          card
+          mm-chart-card
+        "
+      >
+
+        <div class="mm-chart-head">
+
+          <div>
+
+            <h3>
+              Lead Pipeline
+            </h3>
+
+            <p>
+              Live lead status
+            </p>
+
+          </div>
+
+        </div>
+
+
+        <div class="mm-chart-wrap">
+
+          <canvas
+            id="leadChart"
+          ></canvas>
+
+        </div>
+
+      </div>
+
+
+      <!-- Transactions -->
+
+      <div
+        class="
+          card
+          mm-chart-card
+          mm-span-2
+        "
+      >
+
+        <div class="mm-chart-head">
+
+          <div>
+
+            <h3>
+              Transaction Activity
+            </h3>
+
+            <p>
+              Daily transaction value ·
+              last 30 days
+            </p>
+
+          </div>
+
+
+          <span
+            class="mm-chart-badge"
+          >
+            LIVE DATA
+          </span>
+
+        </div>
+
+
+        <div
+          class="
+            mm-chart-wrap
+            mm-tall
+          "
+        >
+
+          <canvas
+            id="transactionChart"
+          ></canvas>
+
+        </div>
+
+      </div>
+
+
+      <!-- Tasks -->
+
+      <div
+        class="
+          card
+          mm-chart-card
+        "
+      >
+
+        <div class="mm-chart-head">
+
+          <div>
+
+            <h3>
+              Task Priority
+            </h3>
+
+            <p>
+              Open workload by priority
+            </p>
+
+          </div>
+
+        </div>
+
+
+        <div class="mm-chart-wrap">
+
+          <canvas
+            id="taskChart"
+          ></canvas>
+
+        </div>
+
+      </div>
+
+
+      <!-- Recent Activity -->
+
+      <div
+        class="
+          card
+          mm-chart-card
+        "
+      >
+
+        <div class="mm-chart-head">
+
+          <div>
+
+            <h3>
+              Recent Activity
+            </h3>
+
+            <p>
+              Latest imported transactions
+            </p>
+
+          </div>
+
 
           <button
             class="action"
@@ -561,25 +1507,36 @@ async function dashboard() {
 
         </div>
 
-        <div class="activity-list">
+
+        <div class="mm-activity-list">
 
           ${
-            (recentTransactions.data || [])
-              .length
+            recentTransactions.length
 
-              ? recentTransactions.data
+              ? recentTransactions
                   .map(
                     x => `
-                      <div>
 
-                        <span>
+                      <div
+                        class="mm-activity-item"
+                      >
 
-                          <b>
+                        <div
+                          class="mm-activity-dot"
+                        ></div>
+
+
+                        <div
+                          class="mm-activity-main"
+                        >
+
+                          <strong>
                             ${esc(
                               x.merchant_city ||
                               "Unknown merchant"
                             )}
-                          </b>
+                          </strong>
+
 
                           <small>
                             ${dateKey(
@@ -587,20 +1544,24 @@ async function dashboard() {
                             )}
                           </small>
 
-                        </span>
+                        </div>
 
-                        <strong>
-                          ${money(x.amount)}
-                        </strong>
+
+                        <b>
+                          ${money(
+                            x.amount
+                          )}
+                        </b>
 
                       </div>
+
                     `
                   )
                   .join("")
 
               : `
-                  <div class="empty chart-empty">
-                    No transactions imported yet.
+                  <div class="empty">
+                    No recent transactions.
                   </div>
                 `
           }
@@ -612,6 +1573,1387 @@ async function dashboard() {
     </div>
 
   `);
+
+}
+
+
+/* =========================================================
+   DASHBOARD STYLES
+   ========================================================= */
+
+function ensureDashboardStyles() {
+
+  if (
+    document.querySelector(
+      "#mm-dashboard-styles"
+    )
+  ) {
+    return;
+  }
+
+
+  const style =
+    document.createElement(
+      "style"
+    );
+
+
+  style.id =
+    "mm-dashboard-styles";
+
+
+  style.textContent = `
+
+    .mm-dashboard-head{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-end;
+      gap:24px;
+      margin-bottom:24px;
+    }
+
+
+    .mm-live-row{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      margin-bottom:7px;
+      font-size:12px;
+      font-weight:800;
+      letter-spacing:.08em;
+    }
+
+
+    .mm-live-dot{
+      width:9px;
+      height:9px;
+      border-radius:50%;
+      background:#22c55e;
+      box-shadow:
+        0 0 0 5px
+        rgba(34,197,94,.14);
+      animation:
+        mmPulse 1.7s infinite;
+    }
+
+
+    .mm-live-text{
+      color:#16a34a;
+    }
+
+
+    .mm-updated{
+      color:#94a3b8;
+      font-weight:600;
+      letter-spacing:normal;
+    }
+
+
+    .mm-dashboard-head h1{
+      margin:0;
+      font-size:30px;
+      line-height:1.15;
+    }
+
+
+    .mm-dashboard-head p{
+      margin:7px 0 0;
+      color:#64748b;
+    }
+
+
+    .mm-kpi-grid{
+      display:grid;
+      grid-template-columns:
+        repeat(
+          6,
+          minmax(0,1fr)
+        );
+      gap:14px;
+      margin-bottom:18px;
+    }
+
+
+    .mm-kpi{
+      position:relative;
+      overflow:hidden;
+      border-radius:18px;
+      padding:18px;
+      color:#fff;
+      display:flex;
+      gap:13px;
+      align-items:center;
+      min-height:108px;
+      box-shadow:
+        0 14px 30px
+        rgba(15,23,42,.08);
+    }
+
+
+    .mm-kpi:after{
+      content:"";
+      position:absolute;
+      width:90px;
+      height:90px;
+      border-radius:50%;
+      right:-28px;
+      top:-30px;
+      background:
+        rgba(255,255,255,.12);
+    }
+
+
+    .mm-kpi-purple{
+      background:
+        linear-gradient(
+          135deg,
+          #7c3aed,
+          #a855f7
+        );
+    }
+
+
+    .mm-kpi-blue{
+      background:
+        linear-gradient(
+          135deg,
+          #2563eb,
+          #3b82f6
+        );
+    }
+
+
+    .mm-kpi-green{
+      background:
+        linear-gradient(
+          135deg,
+          #059669,
+          #10b981
+        );
+    }
+
+
+    .mm-kpi-teal{
+      background:
+        linear-gradient(
+          135deg,
+          #0f766e,
+          #14b8a6
+        );
+    }
+
+
+    .mm-kpi-red{
+      background:
+        linear-gradient(
+          135deg,
+          #dc2626,
+          #f97316
+        );
+    }
+
+
+    .mm-kpi-orange{
+      background:
+        linear-gradient(
+          135deg,
+          #ea580c,
+          #f59e0b
+        );
+    }
+
+
+    .mm-kpi-pink{
+      background:
+        linear-gradient(
+          135deg,
+          #db2777,
+          #ec4899
+        );
+    }
+
+
+    .mm-kpi-icon{
+      width:44px;
+      height:44px;
+      display:grid;
+      place-items:center;
+      border-radius:13px;
+      background:
+        rgba(255,255,255,.17);
+      font-size:21px;
+      flex:0 0 auto;
+    }
+
+
+    .mm-kpi span{
+      display:block;
+      font-size:12px;
+      font-weight:700;
+      opacity:.9;
+    }
+
+
+    .mm-kpi strong{
+      display:block;
+      font-size:22px;
+      line-height:1.15;
+      margin:3px 0;
+    }
+
+
+    .mm-kpi small{
+      display:block;
+      font-size:11px;
+      opacity:.83;
+    }
+
+
+    .mm-chart-grid{
+      display:grid;
+      grid-template-columns:
+        repeat(
+          4,
+          minmax(0,1fr)
+        );
+      gap:18px;
+    }
+
+
+    .mm-span-2{
+      grid-column:span 2;
+    }
+
+
+    .mm-chart-card{
+      min-width:0;
+    }
+
+
+    .mm-chart-head{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap:14px;
+      margin-bottom:12px;
+    }
+
+
+    .mm-chart-head h3{
+      margin:0;
+    }
+
+
+    .mm-chart-head p{
+      margin:4px 0 0;
+      color:#64748b;
+      font-size:12px;
+    }
+
+
+    .mm-chart-badge{
+      font-size:10px;
+      font-weight:800;
+      letter-spacing:.08em;
+      padding:5px 8px;
+      border-radius:999px;
+      background:#eef2ff;
+      color:#4f46e5;
+      white-space:nowrap;
+    }
+
+
+    .mm-chart-wrap{
+      position:relative;
+      height:250px;
+    }
+
+
+    .mm-chart-wrap.mm-tall{
+      height:310px;
+    }
+
+
+    .mm-activity-list{
+      display:flex;
+      flex-direction:column;
+      gap:11px;
+    }
+
+
+    .mm-activity-item{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:8px 4px;
+      border-bottom:
+        1px solid #eef2f7;
+    }
+
+
+    .mm-activity-item:last-child{
+      border-bottom:none;
+    }
+
+
+    .mm-activity-dot{
+      width:9px;
+      height:9px;
+      border-radius:50%;
+      background:#6366f1;
+      box-shadow:
+        0 0 0 5px #eef2ff;
+    }
+
+
+    .mm-activity-main{
+      min-width:0;
+      flex:1;
+    }
+
+
+    .mm-activity-main strong{
+      display:block;
+      font-size:13px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+
+    .mm-activity-main small{
+      color:#94a3b8;
+    }
+
+
+    .mm-activity-item>b{
+      font-size:13px;
+    }
+
+
+    @keyframes mmPulse{
+
+      0%,
+      100%{
+        transform:scale(1);
+        opacity:1;
+      }
+
+      50%{
+        transform:scale(.78);
+        opacity:.65;
+      }
+
+    }
+
+
+    @media(max-width:1200px){
+
+      .mm-kpi-grid{
+        grid-template-columns:
+          repeat(
+            3,
+            minmax(0,1fr)
+          );
+      }
+
+
+      .mm-chart-grid{
+        grid-template-columns:
+          repeat(
+            2,
+            minmax(0,1fr)
+          );
+      }
+
+    }
+
+
+    @media(max-width:760px){
+
+      .mm-dashboard-head{
+        flex-direction:column;
+        align-items:flex-start;
+      }
+
+
+      .mm-kpi-grid,
+      .mm-chart-grid{
+        grid-template-columns:1fr;
+      }
+
+
+      .mm-span-2{
+        grid-column:span 1;
+      }
+
+
+      .mm-kpi-grid{
+        gap:10px;
+      }
+
+    }
+
+  `;
+
+
+  document.head.appendChild(
+    style
+  );
+
+}
+
+
+/* =========================================================
+   CHARTS
+   ========================================================= */
+
+let dashboardCharts = [];
+
+
+function destroyDashboardCharts() {
+
+  dashboardCharts.forEach(
+    chart => {
+
+      try {
+        chart.destroy();
+      } catch (_) {}
+
+    }
+  );
+
+
+  dashboardCharts = [];
+
+}
+
+
+function chartColors(count) {
+
+  const colors = [
+
+    "#6366f1",
+    "#06b6d4",
+    "#10b981",
+    "#f59e0b",
+    "#f43f5e",
+    "#8b5cf6",
+    "#3b82f6",
+    "#14b8a6"
+
+  ];
+
+
+  return Array.from(
+    {
+      length: count
+    },
+    (_, i) =>
+      colors[
+        i % colors.length
+      ]
+  );
+
+}
+
+
+function baseChartOptions() {
+
+  return {
+
+    responsive: true,
+
+    maintainAspectRatio: false,
+
+    animation: {
+      duration: 700
+    },
+
+
+    plugins: {
+
+      legend: {
+
+        labels: {
+
+          usePointStyle: true,
+
+          boxWidth: 9,
+
+          color: "#475569",
+
+          font: {
+            size: 11
+          }
+
+        }
+
+      },
+
+
+      tooltip: {
+
+        backgroundColor:
+          "#0f172a",
+
+        padding: 11,
+
+        cornerRadius: 10,
+
+        titleColor: "#fff",
+
+        bodyColor: "#e2e8f0"
+
+      }
+
+    },
+
+
+    scales: {
+
+      x: {
+
+        grid: {
+          display: false
+        },
+
+        ticks: {
+
+          color: "#94a3b8",
+
+          font: {
+            size: 10
+          }
+
+        }
+
+      },
+
+
+      y: {
+
+        beginAtZero: true,
+
+        grid: {
+
+          color:
+            "rgba(148,163,184,.16)"
+
+        },
+
+        ticks: {
+
+          color: "#94a3b8",
+
+          font: {
+            size: 10
+          }
+
+        }
+
+      }
+
+    }
+
+  };
+
+}
+
+
+/* =========================================================
+   DRAW CHARTS
+   ========================================================= */
+
+function drawDashboardCharts() {
+
+  if (
+    active !==
+    "dashboard"
+  ) {
+    return;
+  }
+
+
+  if (
+    typeof Chart ===
+    "undefined"
+  ) {
+
+    console.warn(
+      "Chart.js is not loaded. Add Chart.js before app.js."
+    );
+
+    return;
+  }
+
+
+  const data =
+    window
+      .__moneyMentorDashboardData;
+
+
+  if (!data) {
+    return;
+  }
+
+
+  ensureDashboardStyles();
+
+  destroyDashboardCharts();
+
+
+  const riskCanvas =
+    document.querySelector(
+      "#riskChart"
+    );
+
+
+  const leadCanvas =
+    document.querySelector(
+      "#leadChart"
+    );
+
+
+  const portfolioCanvas =
+    document.querySelector(
+      "#portfolioChart"
+    );
+
+
+  const transactionCanvas =
+    document.querySelector(
+      "#transactionChart"
+    );
+
+
+  const taskCanvas =
+    document.querySelector(
+      "#taskChart"
+    );
+
+
+  /* =======================================================
+     RISK CHART
+     ======================================================= */
+
+  if (riskCanvas) {
+
+    const options =
+      baseChartOptions();
+
+
+    dashboardCharts.push(
+
+      new Chart(
+        riskCanvas,
+        {
+
+          type:
+            "doughnut",
+
+          data: {
+
+            labels:
+              data.clientRiskLabels,
+
+            datasets: [
+
+              {
+
+                data:
+                  data.clientRiskValues,
+
+                backgroundColor:
+                  chartColors(
+                    data.clientRiskLabels.length
+                  ),
+
+                borderWidth: 0,
+
+                hoverOffset: 8
+
+              }
+
+            ]
+
+          },
+
+          options: {
+
+            ...options,
+
+            cutout:
+              "66%",
+
+            plugins: {
+
+              ...options.plugins,
+
+              legend: {
+
+                position:
+                  "bottom",
+
+                labels: {
+
+                  usePointStyle:
+                    true,
+
+                  color:
+                    "#475569",
+
+                  font: {
+                    size: 11
+                  }
+
+                }
+
+              }
+
+            },
+
+            scales: {
+
+              x: {
+                display:
+                  false
+              },
+
+              y: {
+                display:
+                  false
+              }
+
+            }
+
+          }
+
+        }
+
+      )
+
+    );
+
+  }
+
+
+  /* =======================================================
+     LEAD CHART
+     ======================================================= */
+
+  if (leadCanvas) {
+
+    const options =
+      baseChartOptions();
+
+
+    options.indexAxis =
+      "y";
+
+
+    options.plugins.legend.display =
+      false;
+
+
+    dashboardCharts.push(
+
+      new Chart(
+        leadCanvas,
+        {
+
+          type:
+            "bar",
+
+          data: {
+
+            labels:
+              data.leadStatusLabels,
+
+            datasets: [
+
+              {
+
+                label:
+                  "Leads",
+
+                data:
+                  data.leadStatusValues,
+
+                backgroundColor:
+                  chartColors(
+                    data.leadStatusLabels.length
+                  ),
+
+                borderRadius:
+                  10,
+
+                borderSkipped:
+                  false
+
+              }
+
+            ]
+
+          },
+
+          options
+
+        }
+
+      )
+
+    );
+
+  }
+
+
+  /* =======================================================
+     PORTFOLIO CHART
+     ======================================================= */
+
+  if (portfolioCanvas) {
+
+    const options =
+      baseChartOptions();
+
+
+    options.plugins.legend.position =
+      "bottom";
+
+
+    options.scales.y.ticks.callback =
+      value => {
+
+        const n =
+          Number(
+            value || 0
+          );
+
+
+        return n >= 100000
+
+          ? `₹${(
+              n / 100000
+            ).toFixed(1)}L`
+
+          : `₹${Math.round(
+              n / 1000
+            )}K`;
+
+      };
+
+
+    dashboardCharts.push(
+
+      new Chart(
+        portfolioCanvas,
+        {
+
+          type:
+            "bar",
+
+          data: {
+
+            labels:
+              data.investmentLabels,
+
+            datasets: [
+
+              {
+
+                label:
+                  "Invested",
+
+                data:
+                  data.investmentInvested,
+
+                backgroundColor:
+                  "rgba(99,102,241,.72)",
+
+                borderRadius:
+                  8
+
+              },
+
+
+              {
+
+                label:
+                  "Current",
+
+                data:
+                  data.investmentCurrent,
+
+                backgroundColor:
+                  "rgba(16,185,129,.78)",
+
+                borderRadius:
+                  8
+
+              }
+
+            ]
+
+          },
+
+          options
+
+        }
+
+      )
+
+    );
+
+  }
+
+
+  /* =======================================================
+     TRANSACTION CHART
+     ======================================================= */
+
+  if (transactionCanvas) {
+
+    const options =
+      baseChartOptions();
+
+
+    options.plugins.legend.display =
+      false;
+
+
+    options.scales.y.ticks.callback =
+      value => {
+
+        const n =
+          Number(
+            value || 0
+          );
+
+
+        return n >= 100000
+
+          ? `₹${(
+              n / 100000
+            ).toFixed(1)}L`
+
+          : `₹${Math.round(
+              n / 1000
+            )}K`;
+
+      };
+
+
+    dashboardCharts.push(
+
+      new Chart(
+        transactionCanvas,
+        {
+
+          type:
+            "line",
+
+          data: {
+
+            labels:
+              data.transactionLabels,
+
+            datasets: [
+
+              {
+
+                label:
+                  "Transaction value",
+
+                data:
+                  data.transactionValues,
+
+                borderColor:
+                  "#06b6d4",
+
+                backgroundColor:
+                  "rgba(6,182,212,.15)",
+
+                fill:
+                  true,
+
+                tension:
+                  0.36,
+
+                pointRadius:
+                  3,
+
+                pointHoverRadius:
+                  6,
+
+                pointBackgroundColor:
+                  "#06b6d4"
+
+              }
+
+            ]
+
+          },
+
+          options
+
+        }
+
+      )
+
+    );
+
+  }
+
+
+  /* =======================================================
+     TASK CHART
+     ======================================================= */
+
+  if (taskCanvas) {
+
+    const options =
+      baseChartOptions();
+
+
+    const colors =
+      chartColors(
+        data.taskPriorityLabels.length
+      );
+
+
+    dashboardCharts.push(
+
+      new Chart(
+        taskCanvas,
+        {
+
+          type:
+            "polarArea",
+
+          data: {
+
+            labels:
+              data.taskPriorityLabels,
+
+            datasets: [
+
+              {
+
+                data:
+                  data.taskPriorityValues,
+
+                backgroundColor:
+                  colors.map(
+                    x =>
+                      `${x}B8`
+                  ),
+
+                borderColor:
+                  colors,
+
+                borderWidth:
+                  2
+
+              }
+
+            ]
+
+          },
+
+          options: {
+
+            ...options,
+
+            scales: {
+
+              r: {
+
+                ticks: {
+
+                  display:
+                    false
+
+                },
+
+                grid: {
+
+                  color:
+                    "rgba(148,163,184,.15)"
+
+                }
+
+              }
+
+            },
+
+            plugins: {
+
+              ...options.plugins,
+
+              legend: {
+
+                position:
+                  "bottom",
+
+                labels: {
+
+                  usePointStyle:
+                    true,
+
+                  color:
+                    "#475569",
+
+                  font: {
+                    size: 11
+                  }
+
+                }
+
+              }
+
+            }
+
+          }
+
+        }
+
+      )
+
+    );
+
+  }
+
+}
+
+
+/* =========================================================
+   REALTIME
+   ========================================================= */
+
+let realtimeChannel =
+  null;
+
+
+let dashboardRefreshTimer =
+  null;
+
+
+let dashboardHeartbeatTimer =
+  null;
+
+
+function scheduleDashboardRefresh() {
+
+  clearTimeout(
+    dashboardRefreshTimer
+  );
+
+
+  dashboardRefreshTimer =
+    setTimeout(
+      () => {
+
+        if (
+          active ===
+          "dashboard"
+        ) {
+
+          render();
+
+        }
+
+      },
+      350
+    );
+
+}
+
+
+async function startRealtime() {
+
+  if (
+    realtimeChannel
+  ) {
+    return;
+  }
+
+
+  try {
+
+    const c =
+      await db();
+
+
+    realtimeChannel =
+      c
+        .channel(
+          "money-mentor-dashboard-live"
+        )
+
+
+        .on(
+          "postgres_changes",
+
+          {
+            event: "*",
+            schema: "public",
+            table: "clients"
+          },
+
+          scheduleDashboardRefresh
+        )
+
+
+        .on(
+          "postgres_changes",
+
+          {
+            event: "*",
+            schema: "public",
+            table: "leads"
+          },
+
+          scheduleDashboardRefresh
+        )
+
+
+        .on(
+          "postgres_changes",
+
+          {
+            event: "*",
+            schema: "public",
+            table: "investments"
+          },
+
+          scheduleDashboardRefresh
+        )
+
+
+        .on(
+          "postgres_changes",
+
+          {
+            event: "*",
+            schema: "public",
+            table: "tasks"
+          },
+
+          scheduleDashboardRefresh
+        )
+
+
+        .on(
+          "postgres_changes",
+
+          {
+            event: "*",
+            schema: "public",
+            table: "transactions"
+          },
+
+          scheduleDashboardRefresh
+        )
+
+
+        .subscribe(
+          status => {
+
+            const badge =
+              document.querySelector(
+                "#realtime-status"
+              );
+
+
+            const dot =
+              document.querySelector(
+                ".mm-live-dot"
+              );
+
+
+            if (
+              status ===
+              "SUBSCRIBED"
+            ) {
+
+              if (badge) {
+
+                badge.textContent =
+                  "LIVE REAL-TIME";
+
+              }
+
+
+              if (dot) {
+
+                dot.style.background =
+                  "#22c55e";
+
+              }
+
+            }
+
+
+            else if (
+              status ===
+                "CHANNEL_ERROR" ||
+              status ===
+                "TIMED_OUT"
+            ) {
+
+              if (badge) {
+
+                badge.textContent =
+                  "LIVE CONNECTION RETRYING";
+
+              }
+
+
+              if (dot) {
+
+                dot.style.background =
+                  "#f59e0b";
+
+              }
+
+            }
+
+          }
+        );
+
+  } catch (error) {
+
+    console.error(
+      "Realtime setup error:",
+      error
+    );
+
+  }
+
+
+  clearInterval(
+    dashboardHeartbeatTimer
+  );
+
+
+  dashboardHeartbeatTimer =
+    setInterval(
+      () => {
+
+        if (
+          active ===
+          "dashboard"
+        ) {
+
+          render();
+
+        }
+
+      },
+      30000
+    );
+
 }
 
 
@@ -620,34 +2962,52 @@ async function dashboard() {
    ========================================================= */
 
 async function list(m) {
-  const c = await db();
 
-  let r = c
-    .from(m.table)
-    .select("*")
-    .order("created_at", {
-      ascending: false
-    })
-    .limit(100);
+  const c =
+    await db();
+
+
+  let r =
+    c
+      .from(
+        m.table
+      )
+      .select("*")
+      .order(
+        "created_at",
+        {
+          ascending: false
+        }
+      )
+      .limit(100);
+
 
   if (q) {
-    r = r.or(
-      m.fields
-        .map(
-          f => `${f}.ilike.%${q}%`
-        )
-        .join(",")
-    );
+
+    r =
+      r.or(
+        m.fields
+          .map(
+            f =>
+              `${f}.ilike.%${q}%`
+          )
+          .join(",")
+      );
+
   }
+
 
   const {
     data,
     error
-  } = await r;
+  } =
+    await r;
+
 
   if (error) {
     throw error;
   }
+
 
   return shell(`
 
@@ -659,6 +3019,7 @@ async function list(m) {
           ${m.title}
         </h1>
 
+
         <p>
           Manage live
           ${m.title.toLowerCase()}
@@ -667,11 +3028,13 @@ async function list(m) {
 
       </div>
 
+
       <button
         class="button"
         data-add="${m.table}"
       >
-        Add ${m.title.slice(0, -1)}
+        Add
+        ${m.title.slice(0, -1)}
       </button>
 
     </div>
@@ -682,7 +3045,10 @@ async function list(m) {
       <div class="table-tools">
 
         <span class="metric">
-          ${data.length} records
+
+          ${data.length}
+          records
+
         </span>
 
       </div>
@@ -690,6 +3056,7 @@ async function list(m) {
 
       ${
         data.length
+
           ? `
 
             <table>
@@ -707,6 +3074,7 @@ async function list(m) {
                       `
                     )
                     .join("")}
+
 
                   <th>
                     Actions
@@ -728,20 +3096,27 @@ async function list(m) {
                         ${m.fields
                           .map(
                             f => `
+
                               <td>
 
                                 ${
-                                  f === "status"
+                                  f ===
+                                  "status"
 
                                     ? `
                                       <span
-                                        class="badge ${esc(
-                                          x[f]
-                                        )}"
+                                        class="
+                                          badge
+                                          ${esc(
+                                            x[f]
+                                          )}
+                                        "
                                       >
+
                                         ${esc(
                                           x[f]
                                         )}
+
                                       </span>
                                     `
 
@@ -751,6 +3126,7 @@ async function list(m) {
                                 }
 
                               </td>
+
                             `
                           )
                           .join("")}
@@ -788,17 +3164,23 @@ async function list(m) {
             </table>
 
           `
+
           : `
-              <div class="empty">
-                No records yet.
-                Add the first one.
-              </div>
-            `
+
+            <div class="empty">
+
+              No records yet.
+              Add the first one.
+
+            </div>
+
+          `
       }
 
     </div>
 
   `);
+
 }
 
 
@@ -807,136 +3189,197 @@ async function list(m) {
    ========================================================= */
 
 async function reports() {
-  const c = await db();
+
+  const c =
+    await db();
+
 
   const [
+
     {
       data: investments,
       error: investmentError
     },
+
     {
       data: transactions,
       error: transactionError
     },
+
     {
       data: clients,
       error: clientError
     }
-  ] = await Promise.all([
 
-    c
-      .from("investments")
-      .select(
-        "invested_value,current_value,status"
-      ),
+  ] =
+    await Promise.all([
 
-    c
-      .from("transactions")
-      .select(
-        "amount,merchant_city,merchant_state,transaction_date"
-      )
-      .order("transaction_date", {
-        ascending: false
-      })
-      .limit(500),
 
-    c
-      .from("clients")
-      .select("status")
+      c
+        .from("investments")
+        .select(
+          "invested_value,current_value,status"
+        ),
 
-  ]);
+
+      c
+        .from("transactions")
+        .select(
+          "amount,merchant_city,merchant_state,transaction_date"
+        )
+        .order(
+          "transaction_date",
+          {
+            ascending: false
+          }
+        )
+        .limit(500),
+
+
+      c
+        .from("clients")
+        .select(
+          "status"
+        )
+
+    ]);
+
 
   if (
     investmentError ||
     transactionError ||
     clientError
   ) {
+
     throw (
       investmentError ||
       transactionError ||
       clientError
     );
+
   }
 
-  const investmentTotals = (
-    investments || []
-  ).reduce(
-    (sum, x) => ({
-      invested:
-        sum.invested +
-        Number(
-          x.invested_value || 0
-        ),
 
-      current:
-        sum.current +
-        Number(
-          x.current_value || 0
-        )
-    }),
-    {
-      invested: 0,
-      current: 0
-    }
-  );
+  const investmentTotals =
+    (investments || [])
+      .reduce(
 
-  const merchants = Object.values(
-    (transactions || []).reduce(
-      (map, x) => {
+        (sum, x) => ({
 
-        const name =
-          x.merchant_city ||
-          "Unknown";
+          invested:
+            sum.invested +
+            Number(
+              x.invested_value || 0
+            ),
 
-        map[name] = {
-          name,
-          total:
-            (map[name]?.total || 0) +
-            Math.abs(
-              Number(
-                x.amount || 0
-              )
+          current:
+            sum.current +
+            Number(
+              x.current_value || 0
             )
-        };
 
-        return map;
+        }),
 
-      },
-      {}
+        {
+          invested: 0,
+          current: 0
+        }
+
+      );
+
+
+  const merchants =
+    Object.values(
+
+      (transactions || [])
+        .reduce(
+
+          (map, x) => {
+
+            const name =
+              x.merchant_city ||
+              "Unknown";
+
+
+            map[name] = {
+
+              name,
+
+              total:
+                (
+                  map[name]?.total ||
+                  0
+                ) +
+                Math.abs(
+                  Number(
+                    x.amount || 0
+                  )
+                )
+
+            };
+
+
+            return map;
+
+          },
+
+          {}
+
+        )
+
     )
-  )
-    .sort(
-      (a, b) =>
-        b.total - a.total
-    )
-    .slice(0, 6);
+      .sort(
+        (a, b) =>
+          b.total -
+          a.total
+      )
+      .slice(
+        0,
+        6
+      );
+
 
   const clientStatuses =
     Object.values(
-      (clients || []).reduce(
-        (map, x) => {
 
-          const status =
-            x.status ||
-            "Unspecified";
+      (clients || [])
+        .reduce(
 
-          map[status] = {
-            status,
-            count:
-              (map[status]?.count || 0) +
-              1
-          };
+          (map, x) => {
 
-          return map;
+            const status =
+              x.status ||
+              "Unspecified";
 
-        },
-        {}
-      )
+
+            map[status] = {
+
+              status,
+
+              count:
+                (
+                  map[status]?.count ||
+                  0
+                ) + 1
+
+            };
+
+
+            return map;
+
+          },
+
+          {}
+
+        )
+
     );
+
 
   const gain =
     investmentTotals.current -
     investmentTotals.invested;
+
 
   return shell(`
 
@@ -955,6 +3398,7 @@ async function reports() {
 
       </div>
 
+
       <button
         class="button ghost"
         data-nav="dashboard"
@@ -967,13 +3411,16 @@ async function reports() {
 
     <div class="grid">
 
+
       <div class="card">
 
         <div class="metric">
           Total invested
         </div>
 
-        <div class="number money-number">
+        <div
+          class="number money-number"
+        >
           ${money(
             investmentTotals.invested
           )}
@@ -988,7 +3435,9 @@ async function reports() {
           Current value
         </div>
 
-        <div class="number money-number">
+        <div
+          class="number money-number"
+        >
           ${money(
             investmentTotals.current
           )}
@@ -1004,11 +3453,14 @@ async function reports() {
         </div>
 
         <div
-          class="number ${
-            gain < 0
-              ? "danger-text"
-              : "success-text"
-          }"
+          class="
+            number
+            ${
+              gain < 0
+                ? "danger-text"
+                : "success-text"
+            }
+          "
         >
           ${money(gain)}
         </div>
@@ -1033,6 +3485,7 @@ async function reports() {
 
     <div class="grid two">
 
+
       <div class="card">
 
         <div class="card-title">
@@ -1050,6 +3503,7 @@ async function reports() {
           </div>
 
         </div>
+
 
         ${chartRows(
           merchants,
@@ -1079,6 +3533,7 @@ async function reports() {
 
         </div>
 
+
         ${chartRows(
           clientStatuses,
           "count",
@@ -1091,464 +3546,204 @@ async function reports() {
     </div>
 
   `);
+
 }
 
 
-function form(m, record = {}) {
+/* =========================================================
+   FORM
+   ========================================================= */
+
+function form(
+  m,
+  record = {}
+) {
 
   if (!m) {
-    toast("Invalid module");
+
+    toast(
+      "Invalid module"
+    );
+
     return;
   }
 
-  const table = m.table;
 
-  const isClient = table === "clients";
-  const isLead = table === "leads";
-  const isInvestment = table === "investments";
-  const isTask = table === "tasks";
-
-  let fieldsHTML = "";
+  const isInvestment =
+    m.table ===
+    "investments";
 
 
-  /* =====================================================
-     CLIENT
-     ===================================================== */
-
-  if (isClient) {
-
-    fieldsHTML = `
-
-      <label>
-        Full Name
-        <input
-          type="text"
-          name="full_name"
-          required
-          value="${esc(record.full_name ?? "")}"
-          placeholder="e.g. Rahul Sharma"
-          autocomplete="name"
-        >
-      </label>
+  let fieldsHTML =
+    "";
 
 
-      <label>
-        Mobile
-        <input
-          type="tel"
-          name="mobile"
-          required
-          value="${esc(record.mobile ?? "")}"
-          placeholder="e.g. 9876543210"
-          inputmode="numeric"
-          autocomplete="tel"
-        >
-      </label>
-
-
-      <label>
-        Email
-        <input
-          type="email"
-          name="email"
-          required
-          value="${esc(record.email ?? "")}"
-          placeholder="e.g. rahul@example.com"
-          autocomplete="email"
-        >
-      </label>
-
-
-      <label>
-        City
-        <input
-          type="text"
-          name="city"
-          required
-          value="${esc(record.city ?? "")}"
-          placeholder="e.g. Mumbai"
-          autocomplete="address-level2"
-        >
-      </label>
-
-
-      <label>
-        Risk Profile
-        <input
-          type="text"
-          name="risk_profile"
-          required
-          value="${esc(record.risk_profile ?? "")}"
-          placeholder="e.g. Low / Medium / High"
-          list="risk-profile-options"
-        >
-
-        <datalist id="risk-profile-options">
-          <option value="Low"></option>
-          <option value="Medium"></option>
-          <option value="High"></option>
-        </datalist>
-      </label>
-
-
-      <label>
-        Status
-        <input
-          type="text"
-          name="status"
-          required
-          value="${esc(record.status ?? "")}"
-          placeholder="e.g. Active"
-          list="client-status-options"
-        >
-
-        <datalist id="client-status-options">
-          <option value="Active"></option>
-          <option value="Inactive"></option>
-        </datalist>
-      </label>
-
-    `;
-
-
-  /* =====================================================
-     LEAD
-     ===================================================== */
-
-  } else if (isLead) {
-
-    fieldsHTML = `
-
-      <label>
-        Full Name
-        <input
-          type="text"
-          name="full_name"
-          required
-          value="${esc(record.full_name ?? "")}"
-          placeholder="e.g. Priya Patel"
-          autocomplete="name"
-        >
-      </label>
-
-
-      <label>
-        Mobile
-        <input
-          type="tel"
-          name="mobile"
-          required
-          value="${esc(record.mobile ?? "")}"
-          placeholder="e.g. 9876543210"
-          inputmode="numeric"
-          autocomplete="tel"
-        >
-      </label>
-
-
-      <label>
-        Email
-        <input
-          type="email"
-          name="email"
-          required
-          value="${esc(record.email ?? "")}"
-          placeholder="e.g. priya@example.com"
-          autocomplete="email"
-        >
-      </label>
-
-
-      <label>
-        Source
-        <input
-          type="text"
-          name="source"
-          required
-          value="${esc(record.source ?? "")}"
-          placeholder="e.g. Instagram / Referral / Website"
-          list="lead-source-options"
-        >
-
-        <datalist id="lead-source-options">
-          <option value="Website"></option>
-          <option value="Instagram"></option>
-          <option value="Facebook"></option>
-          <option value="Referral"></option>
-          <option value="WhatsApp"></option>
-          <option value="Walk-in"></option>
-        </datalist>
-      </label>
-
-
-      <label>
-        Product Interest
-        <input
-          type="text"
-          name="product_interest"
-          required
-          value="${esc(record.product_interest ?? "")}"
-          placeholder="e.g. Mutual Fund / SIP / Insurance"
-        >
-      </label>
-
-
-      <label>
-        Status
-        <input
-          type="text"
-          name="status"
-          required
-          value="${esc(record.status ?? "")}"
-          placeholder="e.g. New / Contacted / Converted"
-          list="lead-status-options"
-        >
-
-        <datalist id="lead-status-options">
-          <option value="New"></option>
-          <option value="Contacted"></option>
-          <option value="Qualified"></option>
-          <option value="Converted"></option>
-          <option value="Lost"></option>
-        </datalist>
-      </label>
-
-    `;
-
-
-  /* =====================================================
+  /* =======================================================
      INVESTMENT
-     ===================================================== */
+     ======================================================= */
 
-  } else if (isInvestment) {
+  if (
+    isInvestment
+  ) {
 
     fieldsHTML = `
 
       <label>
+
         Product
+
         <input
-          type="text"
           name="product"
           required
-          value="${esc(record.product ?? "")}"
+          value="${esc(
+            record.product || ""
+          )}"
           placeholder="e.g. Mutual Fund"
         >
+
       </label>
 
 
       <label>
+
         Provider
+
         <input
-          type="text"
           name="provider"
           required
-          value="${esc(record.provider ?? "")}"
+          value="${esc(
+            record.provider || ""
+          )}"
           placeholder="e.g. SBI Mutual Fund"
         >
+
       </label>
 
 
       <label>
+
         Scheme
+
         <input
-          type="text"
           name="scheme"
           required
-          value="${esc(record.scheme ?? "")}"
+          value="${esc(
+            record.scheme || ""
+          )}"
           placeholder="e.g. SBI Bluechip Fund"
         >
+
       </label>
 
 
       <label>
+
         Investment Type
+
         <input
-          type="text"
           name="investment_type"
           required
-          value="${esc(record.investment_type ?? "")}"
+          value="${esc(
+            record.investment_type || ""
+          )}"
           placeholder="e.g. Mutual Fund"
         >
+
       </label>
 
 
       <label>
+
         Invested Value
+
         <input
-          type="number"
           name="invested_value"
-          min="0"
-          step="0.01"
-          required
-          value="${record.invested_value ?? ""}"
-          placeholder="e.g. 50000"
-        >
-      </label>
-
-
-      <label>
-        Current Value
-        <input
           type="number"
-          name="current_value"
           min="0"
           step="0.01"
           required
-          value="${record.current_value ?? ""}"
-          placeholder="e.g. 57500"
+          value="${
+            record.invested_value ??
+            ""
+          }"
+          placeholder="0"
         >
+
       </label>
 
 
       <label>
+
+        Current Value
+
+        <input
+          name="current_value"
+          type="number"
+          min="0"
+          step="0.01"
+          required
+          value="${
+            record.current_value ??
+            ""
+          }"
+          placeholder="0"
+        >
+
+      </label>
+
+
+      <label>
+
         Status
+
         <select
           name="status"
           required
         >
+
           <option value="">
             Select status
           </option>
 
+
           <option
             value="Active"
-            ${record.status === "Active" ? "selected" : ""}
+            ${
+              record.status ===
+              "Active"
+                ? "selected"
+                : ""
+            }
           >
             Active
           </option>
 
+
           <option
             value="Matured"
-            ${record.status === "Matured" ? "selected" : ""}
+            ${
+              record.status ===
+              "Matured"
+                ? "selected"
+                : ""
+            }
           >
             Matured
           </option>
 
+
           <option
             value="Closed"
-            ${record.status === "Closed" ? "selected" : ""}
+            ${
+              record.status ===
+              "Closed"
+                ? "selected"
+                : ""
+            }
           >
             Closed
           </option>
-        </select>
-      </label>
 
-    `;
-
-
-  /* =====================================================
-     TASK
-     ===================================================== */
-
-  } else if (isTask) {
-
-    fieldsHTML = `
-
-      <label>
-        Title
-        <input
-          type="text"
-          name="title"
-          required
-          value="${esc(record.title ?? "")}"
-          placeholder="e.g. Call Rahul regarding SIP"
-        >
-      </label>
-
-
-      <label>
-        Description
-
-        <textarea
-          name="description"
-          required
-          rows="4"
-          placeholder="e.g. Discuss investment plan and required documents"
-        >${esc(record.description ?? "")}</textarea>
-
-      </label>
-
-
-      <label>
-        Priority
-
-        <select
-          name="priority"
-          required
-        >
-          <option value="">
-            Select priority
-          </option>
-
-          <option
-            value="Low"
-            ${record.priority === "Low" ? "selected" : ""}
-          >
-            Low
-          </option>
-
-          <option
-            value="Medium"
-            ${record.priority === "Medium" ? "selected" : ""}
-          >
-            Medium
-          </option>
-
-          <option
-            value="High"
-            ${record.priority === "High" ? "selected" : ""}
-          >
-            High
-          </option>
-        </select>
-
-      </label>
-
-
-      <label>
-        Due Date
-
-        <input
-          type="date"
-          name="due_date"
-          required
-          value="${esc(record.due_date ?? "")}"
-        >
-
-      </label>
-
-
-      <label>
-        Status
-
-        <select
-          name="status"
-          required
-        >
-          <option value="">
-            Select status
-          </option>
-
-          <option
-            value="Pending"
-            ${record.status === "Pending" ? "selected" : ""}
-          >
-            Pending
-          </option>
-
-          <option
-            value="In Progress"
-            ${record.status === "In Progress" ? "selected" : ""}
-          >
-            In Progress
-          </option>
-
-          <option
-            value="Completed"
-            ${record.status === "Completed" ? "selected" : ""}
-          >
-            Completed
-          </option>
         </select>
 
       </label>
@@ -1556,82 +3751,108 @@ function form(m, record = {}) {
     `;
 
 
-  /* =====================================================
-     COMMUNICATIONS / OTHER
-     ===================================================== */
-
-  } else {
-
-    fieldsHTML = m.fields
-      .map(
-        (f, i) => `
-          <label>
-            ${m.labels[i]}
-
-            <input
-              type="${f.includes("date") ? "date" : "text"}"
-              name="${f}"
-              required
-              value="${esc(record[f] ?? "")}"
-              placeholder="Enter ${m.labels[i].toLowerCase()}"
-            >
-          </label>
-        `
-      )
-      .join("");
   }
 
 
-  /* =====================================================
-     REMOVE OLD MODAL
-     ===================================================== */
+  /* =======================================================
+     OTHER MODULES
+     ======================================================= */
+
+  else {
+
+    fieldsHTML =
+      m.fields
+        .map(
+          (
+            f,
+            i
+          ) => `
+
+            <label>
+
+              ${m.labels[i]}
+
+              <input
+                name="${f}"
+                required
+                value="${esc(
+                  record[f] ??
+                  ""
+                )}"
+                ${
+                  f.includes(
+                    "date"
+                  )
+                    ? 'type="date"'
+                    : ""
+                }
+              >
+
+            </label>
+
+          `
+        )
+        .join("");
+
+  }
+
+
+  /* =======================================================
+     CREATE MODAL
+     ======================================================= */
 
   document
-    .querySelectorAll(".modal")
-    .forEach(modal => modal.remove());
+    .querySelectorAll(
+      ".modal"
+    )
+    .forEach(
+      modal =>
+        modal.remove()
+    );
 
-
-  /* =====================================================
-     FORM TITLE
-     ===================================================== */
-
-  const formTitle =
-    isClient
-      ? "Client"
-      : isLead
-        ? "Lead"
-        : isInvestment
-          ? "Investment"
-          : isTask
-            ? "Task"
-            : m.title.slice(0, -1);
-
-
-  /* =====================================================
-     CREATE MODAL
-     ===================================================== */
 
   document.body.insertAdjacentHTML(
     "beforeend",
     `
+
       <div class="modal">
 
         <div>
 
           <h2>
-            ${record.id ? "Edit" : "Add"}
-            ${formTitle}
+
+            ${
+              record.id
+                ? "Edit"
+                : "Add"
+            }
+
+            ${
+              isInvestment
+                ? "Investment"
+                : m.title.slice(
+                    0,
+                    -1
+                  )
+            }
+
           </h2>
 
 
-          <form id="record-form">
+          <form
+            id="record-form"
+          >
 
-            <div class="form-grid">
+            <div
+              class="form-grid"
+            >
               ${fieldsHTML}
             </div>
 
 
-            <div class="modal-foot">
+            <div
+              class="modal-foot"
+            >
 
               <button
                 type="button"
@@ -1646,7 +3867,7 @@ function form(m, record = {}) {
                 type="submit"
                 class="button"
               >
-                ${record.id ? "Update" : "Save"}
+                Save
               </button>
 
             </div>
@@ -1656,164 +3877,255 @@ function form(m, record = {}) {
         </div>
 
       </div>
+
     `
   );
 
 
-  /* =====================================================
-     GET MODAL SAFELY
-     ===================================================== */
+  /* =======================================================
+     SAFELY GET MODAL
+     ======================================================= */
 
   const modals =
-    document.querySelectorAll(".modal");
+    document.querySelectorAll(
+      ".modal"
+    );
+
 
   const modal =
-    modals[modals.length - 1];
+    modals[
+      modals.length - 1
+    ];
+
 
   if (!modal) {
-    toast("Unable to open form");
+
+    toast(
+      "Unable to open form"
+    );
+
     return;
   }
 
 
   const closeBtn =
-    modal.querySelector("[data-close]");
+    modal.querySelector(
+      "[data-close]"
+    );
+
 
   const recordForm =
-    modal.querySelector("#record-form");
+    modal.querySelector(
+      "#record-form"
+    );
 
-  if (!closeBtn || !recordForm) {
-    toast("Unable to initialize form");
+
+  if (
+    !closeBtn ||
+    !recordForm
+  ) {
+
+    toast(
+      "Unable to initialize form"
+    );
+
     return;
   }
 
 
-  /* =====================================================
-     CLOSE
-     ===================================================== */
-
-  closeBtn.onclick = () => {
-    modal.remove();
-  };
-
-
-  /* =====================================================
-     SUBMIT
-     ===================================================== */
-
-  recordForm.onsubmit = async e => {
-
-    e.preventDefault();
-
-    const v =
-      Object.fromEntries(
-        new FormData(recordForm)
-      );
-
-
-    /* ===================================================
-       NUMERIC INVESTMENT VALUES
-       =================================================== */
-
-    if ("invested_value" in v) {
-      v.invested_value =
-        Number(v.invested_value);
-    }
-
-    if ("current_value" in v) {
-      v.current_value =
-        Number(v.current_value);
-    }
-
-
-    /* ===================================================
-       OWNERSHIP
-       =================================================== */
-
-    if (
-      !record.id &&
-      profile?.role !== "ADMIN"
-    ) {
-
-      if (
-        [
-          "clients",
-          "leads",
-          "investments"
-        ].includes(m.table)
-      ) {
-        v.advisor_id = user.id;
-      }
-
-      if (m.table === "tasks") {
-        v.assigned_user_id = user.id;
-      }
-
-      if (m.table === "communications") {
-        v.user_id = user.id;
-      }
-    }
-
-
-    /* ===================================================
-       SAVE
-       =================================================== */
-
-    try {
-
-      const c = await db();
-
-      let result;
-
-      if (record.id) {
-
-        result =
-          await c
-            .from(m.table)
-            .update(v)
-            .eq("id", record.id);
-
-      } else {
-
-        result =
-          await c
-            .from(m.table)
-            .insert(v);
-
-      }
-
-
-      if (result.error) {
-        throw result.error;
-      }
-
+  closeBtn.onclick =
+    () => {
 
       modal.remove();
 
-      toast(
-        record.id
-          ? `${formTitle} updated successfully`
-          : `${formTitle} added successfully`
-      );
+    };
 
 
-      await render();
+  /* =======================================================
+     FORM SUBMIT
+     ======================================================= */
+
+  recordForm.onsubmit =
+    async e => {
+
+      e.preventDefault();
 
 
-    } catch (error) {
+      const v =
+        Object.fromEntries(
+          new FormData(
+            recordForm
+          )
+        );
 
-      console.error(
-        `${formTitle} save error:`,
+
+      /* ===================================================
+         NUMBERS
+         =================================================== */
+
+      if (
+        "invested_value"
+        in v
+      ) {
+
+        v.invested_value =
+          Number(
+            v.invested_value
+          );
+
+      }
+
+
+      if (
+        "current_value"
+        in v
+      ) {
+
+        v.current_value =
+          Number(
+            v.current_value
+          );
+
+      }
+
+
+      /* ===================================================
+         OWNERSHIP
+         =================================================== */
+
+      if (
+        !record.id &&
+        profile?.role !==
+          "ADMIN"
+      ) {
+
+        if (
+          [
+            "clients",
+            "leads",
+            "investments"
+          ].includes(
+            m.table
+          )
+        ) {
+
+          v.advisor_id =
+            user.id;
+
+        }
+
+
+        if (
+          m.table ===
+          "tasks"
+        ) {
+
+          v.assigned_user_id =
+            user.id;
+
+        }
+
+
+        if (
+          m.table ===
+          "communications"
+        ) {
+
+          v.user_id =
+            user.id;
+
+        }
+
+      }
+
+
+      /* ===================================================
+         SAVE
+         =================================================== */
+
+      try {
+
+        const c =
+          await db();
+
+
+        let result;
+
+
+        if (
+          record.id
+        ) {
+
+          result =
+            await c
+              .from(
+                m.table
+              )
+              .update(v)
+              .eq(
+                "id",
+                record.id
+              );
+
+        }
+
+        else {
+
+          result =
+            await c
+              .from(
+                m.table
+              )
+              .insert(v);
+
+        }
+
+
+        if (
+          result.error
+        ) {
+
+          throw result.error;
+
+        }
+
+
+        modal.remove();
+
+
+        toast(
+          record.id
+            ? "Investment updated"
+            : "Investment added"
+        );
+
+
+        await render();
+
+
+      }
+
+      catch (
         error
-      );
+      ) {
 
-      toast(
-        error.message ||
-        `Unable to save ${formTitle.toLowerCase()}`
-      );
-    }
-  };
+        console.error(
+          "Investment save error:",
+          error
+        );
+
+
+        toast(
+          error.message ||
+          "Unable to save investment"
+        );
+
+      }
+
+    };
+
 }
+
 
 /* =========================================================
    RENDER
@@ -1824,9 +4136,12 @@ async function render() {
   try {
 
     let content =
-      active === "dashboard"
+
+      active ===
+      "dashboard"
 
         ? await dashboard()
+
 
         : modules[active]
 
@@ -1834,13 +4149,18 @@ async function render() {
               modules[active]
             )
 
-          : active === "reports"
+
+          : active ===
+            "reports"
 
             ? await reports()
 
+
             : shell(`
 
-                <div class="page-head">
+                <div
+                  class="page-head"
+                >
 
                   <div>
 
@@ -1849,18 +4169,24 @@ async function render() {
                     </h1>
 
                     <p>
-                      This workspace is ready
-                      for the next module.
+                      This workspace
+                      is ready for
+                      the next module.
                     </p>
 
                   </div>
 
                 </div>
 
-                <div class="card">
 
-                  Reports and settings are
-                  secured by roles in Supabase.
+                <div
+                  class="card"
+                >
+
+                  Reports and
+                  settings are
+                  secured by roles
+                  in Supabase.
 
                 </div>
 
@@ -1874,11 +4200,6 @@ async function render() {
 
 
     if (!app) {
-
-      console.error(
-        "#app element not found"
-      );
-
       return;
     }
 
@@ -1890,7 +4211,53 @@ async function render() {
     wire();
 
 
-  } catch (x) {
+    if (
+      active ===
+      "dashboard"
+    ) {
+
+      ensureDashboardStyles();
+
+
+      requestAnimationFrame(
+        drawDashboardCharts
+      );
+
+    }
+
+    else {
+
+      destroyDashboardCharts();
+
+    }
+
+
+    const updated =
+      document.querySelector(
+        "#dashboard-updated"
+      );
+
+
+    if (
+      updated &&
+      window.__moneyMentorDashboardData
+    ) {
+
+      updated.textContent =
+        `Updated ${
+          window
+            .__moneyMentorDashboardData
+            .lastUpdated
+        }`;
+
+    }
+
+  }
+
+
+  catch (
+    x
+  ) {
 
     const app =
       document.querySelector(
@@ -1902,9 +4269,15 @@ async function render() {
 
       app.innerHTML =
         shell(`
-          <div class="notice">
-            ${esc(x.message)}
+
+          <div
+            class="notice"
+          >
+            ${esc(
+              x.message
+            )}
           </div>
+
         `);
 
     }
@@ -1912,13 +4285,16 @@ async function render() {
 
     wire();
 
+
+    destroyDashboardCharts();
+
   }
 
 }
 
 
 /* =========================================================
-   EVENT WIRING
+   WIRE EVENTS
    ========================================================= */
 
 function wire() {
@@ -1932,21 +4308,26 @@ function wire() {
     .querySelectorAll(
       "[data-nav]"
     )
-    .forEach(button => {
+    .forEach(
+      b => {
 
-      button.onclick =
-        () => {
+        b.onclick =
+          () => {
 
-          active =
-            button.dataset.nav;
+            active =
+              b.dataset.nav;
 
-          q = "";
 
-          render();
+            q =
+              "";
 
-        };
 
-    });
+            render();
+
+          };
+
+      }
+    );
 
 
   /* =======================================================
@@ -1966,6 +4347,7 @@ function wire() {
 
         q =
           e.target.value;
+
 
         clearTimeout(
           window.st
@@ -2006,15 +4388,21 @@ function wire() {
             .auth
             .signOut();
 
+
           location.href =
             "login.html";
 
-        } catch (error) {
+        }
+
+        catch (
+          error
+        ) {
 
           console.error(
             "Logout error:",
             error
           );
+
 
           toast(
             error.message ||
@@ -2036,61 +4424,21 @@ function wire() {
     .querySelectorAll(
       "[data-add]"
     )
-    .forEach(button => {
+    .forEach(
+      b => {
 
-      button.onclick =
-        () => {
-
-          const m =
-            Object.values(
-              modules
-            ).find(
-              item =>
-                item.table ===
-                button.dataset.add
-            );
-
-
-          if (!m) {
-
-            toast(
-              "Module not found"
-            );
-
-            return;
-          }
-
-
-          form(m);
-
-        };
-
-    });
-
-
-  /* =======================================================
-     EDIT
-     ======================================================= */
-
-  document
-    .querySelectorAll(
-      "[data-edit]"
-    )
-    .forEach(button => {
-
-      button.onclick =
-        async () => {
-
-          try {
+        b.onclick =
+          () => {
 
             const m =
               Object.values(
                 modules
-              ).find(
-                item =>
-                  item.table ===
-                  button.dataset.table
-              );
+              )
+                .find(
+                  x =>
+                    x.table ===
+                    b.dataset.add
+                );
 
 
             if (!m) {
@@ -2103,57 +4451,106 @@ function wire() {
             }
 
 
-            const result =
-              await (
-                await db()
-              )
-                .from(
-                  m.table
+            form(m);
+
+          };
+
+      }
+    );
+
+
+  /* =======================================================
+     EDIT
+     ======================================================= */
+
+  document
+    .querySelectorAll(
+      "[data-edit]"
+    )
+    .forEach(
+      b => {
+
+        b.onclick =
+          async () => {
+
+            try {
+
+              const m =
+                Object.values(
+                  modules
                 )
-                .select("*")
-                .eq(
-                  "id",
-                  button.dataset.edit
+                  .find(
+                    x =>
+                      x.table ===
+                      b.dataset.table
+                  );
+
+
+              if (!m) {
+
+                toast(
+                  "Module not found"
+                );
+
+                return;
+              }
+
+
+              const result =
+                await (
+                  await db()
                 )
-                .single();
+                  .from(
+                    m.table
+                  )
+                  .select("*")
+                  .eq(
+                    "id",
+                    b.dataset.edit
+                  )
+                  .single();
 
 
-            if (
-              result.error
-            ) {
+              if (
+                result.error
+              ) {
 
-              toast(
-                result.error.message
+                toast(
+                  result.error.message
+                );
+
+                return;
+              }
+
+
+              form(
+                m,
+                result.data
               );
 
-              return;
             }
 
-
-            form(
-              m,
-              result.data
-            );
-
-
-          } catch (error) {
-
-            console.error(
-              "Edit error:",
+            catch (
               error
-            );
+            ) {
+
+              console.error(
+                "Edit error:",
+                error
+              );
 
 
-            toast(
-              error.message ||
-              "Unable to edit record"
-            );
+              toast(
+                error.message ||
+                "Unable to edit record"
+              );
 
-          }
+            }
 
-        };
+          };
 
-    });
+      }
+    );
 
 
   /* =======================================================
@@ -2164,81 +4561,88 @@ function wire() {
     .querySelectorAll(
       "[data-delete]"
     )
-    .forEach(button => {
+    .forEach(
+      b => {
 
-      button.onclick =
-        async () => {
-
-          if (
-            !confirm(
-              "Delete this record?"
-            )
-          ) {
-
-            return;
-          }
-
-
-          try {
-
-            const result =
-              await (
-                await db()
-              )
-                .from(
-                  button.dataset.table
-                )
-                .delete()
-                .eq(
-                  "id",
-                  button.dataset.delete
-                );
-
+        b.onclick =
+          async () => {
 
             if (
-              result.error
+              !confirm(
+                "Delete this record?"
+              )
             ) {
 
-              toast(
-                result.error.message
-              );
-
               return;
+
             }
 
 
-            toast(
-              "Record deleted"
-            );
+            try {
+
+              const result =
+                await (
+                  await db()
+                )
+                  .from(
+                    b.dataset.table
+                  )
+                  .delete()
+                  .eq(
+                    "id",
+                    b.dataset.delete
+                  );
 
 
-            await render();
+              if (
+                result.error
+              ) {
+
+                toast(
+                  result.error.message
+                );
+
+                return;
+
+              }
 
 
-          } catch (error) {
+              toast(
+                "Record deleted"
+              );
 
-            console.error(
-              "Delete error:",
+
+              await render();
+
+            }
+
+            catch (
               error
-            );
+            ) {
+
+              console.error(
+                "Delete error:",
+                error
+              );
 
 
-            toast(
-              error.message ||
-              "Unable to delete record"
-            );
+              toast(
+                error.message ||
+                "Unable to delete record"
+              );
 
-          }
+            }
 
-        };
+          };
 
-    });
+      }
+    );
 
 }
 
 
 /* =========================================================
-   AUTHENTICATION / INITIAL LOAD
+   INITIALIZE
    ========================================================= */
 
 requireUser()
@@ -2282,10 +4686,17 @@ requireUser()
         result.data;
 
 
-      render();
+      ensureDashboardStyles();
+
+
+      await startRealtime();
+
+
+      await render();
 
     }
   )
+
 
   .catch(
     error => {
