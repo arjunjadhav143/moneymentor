@@ -192,22 +192,250 @@ async function reports() {
 }
 
 function form(m, record = {}) {
+
+  if (!m) {
+    toast("Invalid module");
+    return;
+  }
+
+  const isInvestment =
+    m.table === "investments";
+
+  let fieldsHTML = "";
+
+  if (isInvestment) {
+
+    fieldsHTML = `
+      <label>
+        Product
+        <input
+          name="product"
+          required
+          value="${esc(record.product || "")}"
+          placeholder="e.g. Mutual Fund"
+        >
+      </label>
+
+      <label>
+        Provider
+        <input
+          name="provider"
+          required
+          value="${esc(record.provider || "")}"
+          placeholder="e.g. SBI Mutual Fund"
+        >
+      </label>
+
+      <label>
+        Scheme
+        <input
+          name="scheme"
+          required
+          value="${esc(record.scheme || "")}"
+          placeholder="e.g. SBI Bluechip Fund"
+        >
+      </label>
+
+      <label>
+        Investment Type
+        <input
+          name="investment_type"
+          required
+          value="${esc(record.investment_type || "")}"
+          placeholder="e.g. Mutual Fund"
+        >
+      </label>
+
+      <label>
+        Invested Value
+        <input
+          name="invested_value"
+          type="number"
+          min="0"
+          step="0.01"
+          required
+          value="${record.invested_value ?? ""}"
+          placeholder="0"
+        >
+      </label>
+
+      <label>
+        Current Value
+        <input
+          name="current_value"
+          type="number"
+          min="0"
+          step="0.01"
+          required
+          value="${record.current_value ?? ""}"
+          placeholder="0"
+        >
+      </label>
+
+      <label>
+        Status
+        <select name="status" required>
+          <option value="">Select status</option>
+          <option value="Active" ${
+            record.status === "Active" ? "selected" : ""
+          }>
+            Active
+          </option>
+          <option value="Matured" ${
+            record.status === "Matured" ? "selected" : ""
+          }>
+            Matured
+          </option>
+          <option value="Closed" ${
+            record.status === "Closed" ? "selected" : ""
+          }>
+            Closed
+          </option>
+        </select>
+      </label>
+    `;
+
+  } else {
+
+    fieldsHTML = m.fields.map((f, i) => `
+      <label>
+        ${m.labels[i]}
+        <input
+          name="${f}"
+          required
+          value="${esc(record[f] ?? "")}"
+          ${f.includes("date") ? "type=date" : ""}
+        >
+      </label>
+    `).join("");
+
+  }
+
   document.body.insertAdjacentHTML("beforeend", `
     <div class="modal">
       <div>
-        <h2>${record.id ? "Edit" : "Add"} ${m.title.slice(0, -1)}</h2>
+
+        <h2>
+          ${record.id ? "Edit" : "Add"}
+          ${isInvestment ? "Investment" : m.title.slice(0, -1)}
+        </h2>
+
         <form id="record-form">
+
           <div class="form-grid">
-            ${m.fields.map((f, i) => `<label>${m.labels[i]}<input name="${f}" required value="${esc(record[f])}" ${f.includes("date") ? "type=date" : ""}></label>`).join("")}
+            ${fieldsHTML}
           </div>
+
           <div class="modal-foot">
-            <button type="button" class="button ghost" data-close>Cancel</button>
-            <button class="button">Save</button>
+
+            <button
+              type="button"
+              class="button ghost"
+              data-close
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              class="button"
+            >
+              Save
+            </button>
+
           </div>
+
         </form>
+
       </div>
     </div>
   `);
+
+  const modal =
+    document.querySelector(".modal");
+
+  const closeBtn =
+    modal.querySelector("[data-close]");
+
+  const recordForm =
+    modal.querySelector("#record-form");
+
+  closeBtn.onclick = () => {
+    modal.remove();
+  };
+
+  recordForm.onsubmit = async e => {
+
+    e.preventDefault();
+
+    const v =
+      Object.fromEntries(
+        new FormData(recordForm)
+      );
+
+    // Convert numeric investment fields
+    if ("invested_value" in v) {
+      v.invested_value =
+        Number(v.invested_value);
+    }
+
+    if ("current_value" in v) {
+      v.current_value =
+        Number(v.current_value);
+    }
+
+    try {
+
+      const c =
+        await db();
+
+      let result;
+
+      if (record.id) {
+
+        result =
+          await c
+            .from(m.table)
+            .update(v)
+            .eq("id", record.id);
+
+      } else {
+
+        result =
+          await c
+            .from(m.table)
+            .insert(v);
+
+      }
+
+      if (result.error) {
+        throw result.error;
+      }
+
+      modal.remove();
+
+      toast(
+        record.id
+          ? "Investment updated"
+          : "Investment added"
+      );
+
+      await render();
+
+    } catch (error) {
+
+      console.error(
+        "Investment save error:",
+        error
+      );
+
+      toast(
+        error.message ||
+        "Unable to save investment"
+      );
+    }
+  };
+}
 
   document.querySelector("[data-close]").onclick = () => document.querySelector(".modal").remove();
   document.querySelector("#record-form").onsubmit = async e => {
@@ -230,7 +458,7 @@ function form(m, record = {}) {
       toast(x.message);
     }
   };
-}
+
 
 async function render() {
   try {
@@ -258,11 +486,165 @@ async function render() {
 }
 
 function wire() {
-  document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
-    active = b.dataset.nav;
-    q = "";
-    render();
+
+  document.querySelectorAll("[data-nav]").forEach(b => {
+    b.onclick = () => {
+      active = b.dataset.nav;
+      q = "";
+      render();
+    };
   });
+
+  const gs =
+    document.querySelector("#global-search");
+
+  if (gs) {
+    gs.oninput = e => {
+      q = e.target.value;
+
+      clearTimeout(window.st);
+
+      window.st =
+        setTimeout(render, 280);
+    };
+  }
+
+  const logoutBtn =
+    document.querySelector("#logout");
+
+  if (logoutBtn) {
+    logoutBtn.onclick = async () => {
+      await (await db())
+        .auth
+        .signOut();
+
+      location.href =
+        "login.html";
+    };
+  }
+
+  // ================================
+  // ADD
+  // ================================
+
+  document
+    .querySelectorAll("[data-add]")
+    .forEach(b => {
+
+      b.onclick = () => {
+
+        const m =
+          Object.values(modules)
+            .find(
+              x =>
+                x.table ===
+                b.dataset.add
+            );
+
+        if (!m) {
+          toast("Module not found");
+          return;
+        }
+
+        form(m);
+      };
+    });
+
+  // ================================
+  // EDIT
+  // ================================
+
+  document
+    .querySelectorAll("[data-edit]")
+    .forEach(b => {
+
+      b.onclick = async () => {
+
+        const m =
+          Object.values(modules)
+            .find(
+              x =>
+                x.table ===
+                b.dataset.table
+            );
+
+        if (!m) {
+          toast("Module not found");
+          return;
+        }
+
+        const result =
+          await (await db())
+            .from(m.table)
+            .select("*")
+            .eq(
+              "id",
+              b.dataset.edit
+            )
+            .single();
+
+        if (result.error) {
+
+          toast(
+            result.error.message
+          );
+
+          return;
+        }
+
+        form(
+          m,
+          result.data
+        );
+      };
+    });
+
+  // ================================
+  // DELETE
+  // ================================
+
+  document
+    .querySelectorAll("[data-delete]")
+    .forEach(b => {
+
+      b.onclick = async () => {
+
+        if (
+          !confirm(
+            "Delete this record?"
+          )
+        ) {
+          return;
+        }
+
+        const result =
+          await (await db())
+            .from(
+              b.dataset.table
+            )
+            .delete()
+            .eq(
+              "id",
+              b.dataset.delete
+            );
+
+        if (result.error) {
+
+          toast(
+            result.error.message
+          );
+
+          return;
+        }
+
+        toast(
+          "Record deleted"
+        );
+
+        await render();
+      };
+    });
+  }
 
   const gs = document.querySelector("#global-search");
   if (gs) {
@@ -281,10 +663,20 @@ function wire() {
     };
   }
 
-  document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
-    const module = Object.values(modules).find(x => x.table === b.dataset.add);
-    if (module) form(module);
-  });
+  document.querySelectorAll("[data-add]").forEach(b => {
+  b.onclick = () => {
+    const m = Object.values(modules).find(
+      x => x.table === b.dataset.add
+    );
+
+    if (!m) {
+      toast("Module not found");
+      return;
+    }
+
+    form(m);
+  };
+});
 
   document.querySelectorAll("[data-edit]").forEach(b => {
     b.onclick = async () => {
@@ -306,7 +698,7 @@ function wire() {
       }
     };
   });
-}
+
 
 requireUser().then(async u => {
   user = u;
