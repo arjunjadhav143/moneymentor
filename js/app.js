@@ -212,7 +212,9 @@ const chartRows = (
                   style="
                     width:${Math.max(
                       3,
-                      (Number(x[valueKey] || 0) / max) * 100
+                      Number(x[valueKey] || 0) /
+                        max *
+                        100
                     )}%
                   "
                 ></i>
@@ -232,6 +234,11 @@ const chartRows = (
     </div>
   `;
 };
+
+
+/* =========================================================
+   DASHBOARD
+   ========================================================= */
 
 async function dashboard() {
   const c = await db();
@@ -321,11 +328,15 @@ async function dashboard() {
     (a, x) => ({
       invested:
         a.invested +
-        Number(x.invested_value || 0),
+        Number(
+          x.invested_value || 0
+        ),
 
       current:
         a.current +
-        Number(x.current_value || 0)
+        Number(
+          x.current_value || 0
+        )
     }),
     {
       invested: 0,
@@ -336,6 +347,7 @@ async function dashboard() {
   const byStatus = Object.values(
     (leadRows.data || []).reduce(
       (a, row) => {
+
         const key =
           row.status ||
           "Unspecified";
@@ -347,6 +359,7 @@ async function dashboard() {
         };
 
         return a;
+
       },
       {}
     )
@@ -477,7 +490,8 @@ async function dashboard() {
               : ""
           }"
         >
-          ${overdue.count ?? 0} overdue
+          ${overdue.count ?? 0}
+          overdue
         </small>
 
       </div>
@@ -552,6 +566,7 @@ async function dashboard() {
           ${
             (recentTransactions.data || [])
               .length
+
               ? recentTransactions.data
                   .map(
                     x => `
@@ -582,11 +597,12 @@ async function dashboard() {
                     `
                   )
                   .join("")
+
               : `
-                <div class="empty chart-empty">
-                  No transactions imported yet.
-                </div>
-              `
+                  <div class="empty chart-empty">
+                    No transactions imported yet.
+                  </div>
+                `
           }
 
         </div>
@@ -598,6 +614,10 @@ async function dashboard() {
   `);
 }
 
+
+/* =========================================================
+   LIST
+   ========================================================= */
 
 async function list(m) {
   const c = await db();
@@ -709,8 +729,10 @@ async function list(m) {
                           .map(
                             f => `
                               <td>
+
                                 ${
                                   f === "status"
+
                                     ? `
                                       <span
                                         class="badge ${esc(
@@ -722,10 +744,12 @@ async function list(m) {
                                         )}
                                       </span>
                                     `
+
                                     : esc(
                                         x[f]
                                       )
                                 }
+
                               </td>
                             `
                           )
@@ -741,6 +765,7 @@ async function list(m) {
                           >
                             Edit
                           </button>
+
 
                           <button
                             class="action"
@@ -764,11 +789,11 @@ async function list(m) {
 
           `
           : `
-            <div class="empty">
-              No records yet.
-              Add the first one.
-            </div>
-          `
+              <div class="empty">
+                No records yet.
+                Add the first one.
+              </div>
+            `
       }
 
     </div>
@@ -776,6 +801,10 @@ async function list(m) {
   `);
 }
 
+
+/* =========================================================
+   REPORTS
+   ========================================================= */
 
 async function reports() {
   const c = await db();
@@ -814,6 +843,7 @@ async function reports() {
     c
       .from("clients")
       .select("status")
+
   ]);
 
   if (
@@ -863,11 +893,14 @@ async function reports() {
           total:
             (map[name]?.total || 0) +
             Math.abs(
-              Number(x.amount || 0)
+              Number(
+                x.amount || 0
+              )
             )
         };
 
         return map;
+
       },
       {}
     )
@@ -878,25 +911,28 @@ async function reports() {
     )
     .slice(0, 6);
 
-  const clientStatuses = Object.values(
-    (clients || []).reduce(
-      (map, x) => {
+  const clientStatuses =
+    Object.values(
+      (clients || []).reduce(
+        (map, x) => {
 
-        const status =
-          x.status ||
-          "Unspecified";
+          const status =
+            x.status ||
+            "Unspecified";
 
-        map[status] = {
-          status,
-          count:
-            (map[status]?.count || 0) + 1
-        };
+          map[status] = {
+            status,
+            count:
+              (map[status]?.count || 0) +
+              1
+          };
 
-        return map;
-      },
-      {}
-    )
-  );
+          return map;
+
+        },
+        {}
+      )
+    );
 
   const gain =
     investmentTotals.current -
@@ -1069,17 +1105,303 @@ function form(m, record = {}) {
     return;
   }
 
+  const table = m.table;
+
   const isInvestment =
-    m.table === "investments";
+    table === "investments";
+
+  const isClient =
+    table === "clients";
+
+  const isLead =
+    table === "leads";
+
+  const isTask =
+    table === "tasks";
 
   let fieldsHTML = "";
 
 
-  /* =========================
-     INVESTMENT FORM
-     ========================= */
+  /* =======================================================
+     CLIENT
+     ======================================================= */
 
-  if (isInvestment) {
+  if (isClient) {
+
+    fieldsHTML = `
+
+      <label>
+
+        Full Name
+
+        <input
+          name="full_name"
+          type="text"
+          required
+          value="${esc(
+            record.full_name ?? ""
+          )}"
+          placeholder="e.g. Rahul Sharma"
+          autocomplete="name"
+        >
+
+      </label>
+
+
+      <label>
+
+        Mobile
+
+        <input
+          name="mobile"
+          type="tel"
+          required
+          value="${esc(
+            record.mobile ?? ""
+          )}"
+          placeholder="e.g. 9876543210"
+          inputmode="numeric"
+          autocomplete="tel"
+        >
+
+      </label>
+
+
+      <label>
+
+        Email
+
+        <input
+          name="email"
+          type="email"
+          required
+          value="${esc(
+            record.email ?? ""
+          )}"
+          placeholder="e.g. rahul@example.com"
+          autocomplete="email"
+        >
+
+      </label>
+
+
+      <label>
+
+        City
+
+        <input
+          name="city"
+          type="text"
+          required
+          value="${esc(
+            record.city ?? ""
+          )}"
+          placeholder="e.g. Mumbai"
+          autocomplete="address-level2"
+        >
+
+      </label>
+
+
+      <label>
+
+        Risk Profile
+
+        <input
+          name="risk_profile"
+          type="text"
+          required
+          value="${esc(
+            record.risk_profile ?? ""
+          )}"
+          placeholder="e.g. Low / Moderate / Medium / High"
+          list="risk-profile-options"
+        >
+
+        <datalist
+          id="risk-profile-options"
+        >
+          <option value="Low"></option>
+          <option value="Moderate"></option>
+          <option value="Medium"></option>
+          <option value="High"></option>
+        </datalist>
+
+      </label>
+
+
+      <label>
+
+        Status
+
+        <input
+          name="status"
+          type="text"
+          required
+          value="${esc(
+            record.status ?? ""
+          )}"
+          placeholder="e.g. Active"
+          list="client-status-options"
+        >
+
+        <datalist
+          id="client-status-options"
+        >
+          <option value="Active"></option>
+          <option value="Inactive"></option>
+          <option value="Prospect"></option>
+        </datalist>
+
+      </label>
+
+    `;
+
+
+  /* =======================================================
+     LEAD
+     ======================================================= */
+
+  } else if (isLead) {
+
+    fieldsHTML = `
+
+      <label>
+
+        Full Name
+
+        <input
+          name="full_name"
+          type="text"
+          required
+          value="${esc(
+            record.full_name ?? ""
+          )}"
+          placeholder="e.g. Priya Patel"
+          autocomplete="name"
+        >
+
+      </label>
+
+
+      <label>
+
+        Mobile
+
+        <input
+          name="mobile"
+          type="tel"
+          required
+          value="${esc(
+            record.mobile ?? ""
+          )}"
+          placeholder="e.g. 9876543210"
+          inputmode="numeric"
+          autocomplete="tel"
+        >
+
+      </label>
+
+
+      <label>
+
+        Email
+
+        <input
+          name="email"
+          type="email"
+          required
+          value="${esc(
+            record.email ?? ""
+          )}"
+          placeholder="e.g. priya@example.com"
+          autocomplete="email"
+        >
+
+      </label>
+
+
+      <label>
+
+        Source
+
+        <input
+          name="source"
+          type="text"
+          required
+          value="${esc(
+            record.source ?? ""
+          )}"
+          placeholder="e.g. Instagram, Referral, Website"
+          list="lead-source-options"
+        >
+
+        <datalist
+          id="lead-source-options"
+        >
+          <option value="Website"></option>
+          <option value="Instagram"></option>
+          <option value="Facebook"></option>
+          <option value="Referral"></option>
+          <option value="WhatsApp"></option>
+          <option value="Walk-in"></option>
+        </datalist>
+
+      </label>
+
+
+      <label>
+
+        Product Interest
+
+        <input
+          name="product_interest"
+          type="text"
+          required
+          value="${esc(
+            record.product_interest ?? ""
+          )}"
+          placeholder="e.g. Mutual Fund, SIP, Insurance"
+        >
+
+      </label>
+
+
+      <label>
+
+        Status
+
+        <input
+          name="status"
+          type="text"
+          required
+          value="${esc(
+            record.status ?? ""
+          )}"
+          placeholder="e.g. New"
+          list="lead-status-options"
+        >
+
+        <datalist
+          id="lead-status-options"
+        >
+          <option value="New"></option>
+          <option value="Contacted"></option>
+          <option value="Qualified"></option>
+          <option value="Converted"></option>
+          <option value="Lost"></option>
+        </datalist>
+
+      </label>
+
+    `;
+
+
+  /* =======================================================
+     INVESTMENT
+     ======================================================= */
+
+  } else if (isInvestment) {
 
     fieldsHTML = `
 
@@ -1089,9 +1411,10 @@ function form(m, record = {}) {
 
         <input
           name="product"
+          type="text"
           required
           value="${esc(
-            record.product || ""
+            record.product ?? ""
           )}"
           placeholder="e.g. Mutual Fund"
         >
@@ -1105,9 +1428,10 @@ function form(m, record = {}) {
 
         <input
           name="provider"
+          type="text"
           required
           value="${esc(
-            record.provider || ""
+            record.provider ?? ""
           )}"
           placeholder="e.g. SBI Mutual Fund"
         >
@@ -1121,9 +1445,10 @@ function form(m, record = {}) {
 
         <input
           name="scheme"
+          type="text"
           required
           value="${esc(
-            record.scheme || ""
+            record.scheme ?? ""
           )}"
           placeholder="e.g. SBI Bluechip Fund"
         >
@@ -1137,9 +1462,10 @@ function form(m, record = {}) {
 
         <input
           name="investment_type"
+          type="text"
           required
           value="${esc(
-            record.investment_type || ""
+            record.investment_type ?? ""
           )}"
           placeholder="e.g. Mutual Fund"
         >
@@ -1158,8 +1484,7 @@ function form(m, record = {}) {
           step="0.01"
           required
           value="${
-            record.invested_value ??
-            ""
+            record.invested_value ?? ""
           }"
           placeholder="0"
         >
@@ -1178,8 +1503,7 @@ function form(m, record = {}) {
           step="0.01"
           required
           value="${
-            record.current_value ??
-            ""
+            record.current_value ?? ""
           }"
           placeholder="0"
         >
@@ -1239,11 +1563,123 @@ function form(m, record = {}) {
 
     `;
 
-  } else {
 
-    /* =========================
-       OTHER MODULES
-       ========================= */
+  /* =======================================================
+     TASK
+     ======================================================= */
+
+  } else if (isTask) {
+
+    fieldsHTML = `
+
+      <label>
+
+        Title
+
+        <input
+          name="title"
+          type="text"
+          required
+          value="${esc(
+            record.title ?? ""
+          )}"
+          placeholder="e.g. Call client about SIP"
+        >
+
+      </label>
+
+
+      <label>
+
+        Description
+
+        <textarea
+          name="description"
+          required
+          rows="4"
+          placeholder="Add task details"
+        >${esc(
+          record.description ?? ""
+        )}</textarea>
+
+      </label>
+
+
+      <label>
+
+        Priority
+
+        <input
+          name="priority"
+          type="text"
+          required
+          value="${esc(
+            record.priority ?? ""
+          )}"
+          placeholder="e.g. High"
+          list="task-priority-options"
+        >
+
+        <datalist
+          id="task-priority-options"
+        >
+          <option value="Low"></option>
+          <option value="Medium"></option>
+          <option value="High"></option>
+        </datalist>
+
+      </label>
+
+
+      <label>
+
+        Due Date
+
+        <input
+          name="due_date"
+          type="date"
+          required
+          value="${esc(
+            record.due_date ?? ""
+          )}"
+        >
+
+      </label>
+
+
+      <label>
+
+        Status
+
+        <input
+          name="status"
+          type="text"
+          required
+          value="${esc(
+            record.status ?? ""
+          )}"
+          placeholder="e.g. Pending"
+          list="task-status-options"
+        >
+
+        <datalist
+          id="task-status-options"
+        >
+          <option value="Pending"></option>
+          <option value="In Progress"></option>
+          <option value="Completed"></option>
+        </datalist>
+
+      </label>
+
+    `;
+
+
+  /* =======================================================
+     COMMUNICATIONS / OTHER MODULES
+     ======================================================= */
+
+  } else {
 
     fieldsHTML =
       m.fields
@@ -1256,15 +1692,15 @@ function form(m, record = {}) {
 
               <input
                 name="${f}"
+                type="${
+                  f.includes("date")
+                    ? "date"
+                    : "text"
+                }"
                 required
                 value="${esc(
                   record[f] ?? ""
                 )}"
-                ${
-                  f.includes("date")
-                    ? 'type="date"'
-                    : ""
-                }
               >
 
             </label>
@@ -1276,18 +1712,37 @@ function form(m, record = {}) {
   }
 
 
-  /* =========================
-     REMOVE EXISTING MODALS
-     ========================= */
+  /* =======================================================
+     REMOVE ANY EXISTING MODAL
+     ======================================================= */
 
   document
     .querySelectorAll(".modal")
-    .forEach(modal => modal.remove());
+    .forEach(
+      existingModal =>
+        existingModal.remove()
+    );
 
 
-  /* =========================
+  /* =======================================================
+     FORM TITLE
+     ======================================================= */
+
+  const formTitle =
+    isInvestment
+      ? "Investment"
+      : isClient
+        ? "Client"
+        : isLead
+          ? "Lead"
+          : isTask
+            ? "Task"
+            : m.title.slice(0, -1);
+
+
+  /* =======================================================
      CREATE MODAL
-     ========================= */
+     ======================================================= */
 
   document.body.insertAdjacentHTML(
     "beforeend",
@@ -1305,11 +1760,7 @@ function form(m, record = {}) {
                 : "Add"
             }
 
-            ${
-              isInvestment
-                ? "Investment"
-                : m.title.slice(0, -1)
-            }
+            ${formTitle}
 
           </h2>
 
@@ -1357,9 +1808,9 @@ function form(m, record = {}) {
   );
 
 
-  /* =========================
-     GET NEWLY CREATED MODAL
-     ========================= */
+  /* =======================================================
+     SAFELY GET CREATED MODAL
+     ======================================================= */
 
   const modals =
     document.querySelectorAll(
@@ -1368,6 +1819,7 @@ function form(m, record = {}) {
 
   const modal =
     modals[modals.length - 1];
+
 
   if (!modal) {
 
@@ -1394,7 +1846,10 @@ function form(m, record = {}) {
     );
 
 
-  if (!closeBtn || !recordForm) {
+  if (
+    !closeBtn ||
+    !recordForm
+  ) {
 
     console.error(
       "Modal controls missing",
@@ -1412,18 +1867,18 @@ function form(m, record = {}) {
   }
 
 
-  /* =========================
-     CLOSE BUTTON
-     ========================= */
+  /* =======================================================
+     CLOSE
+     ======================================================= */
 
   closeBtn.onclick = () => {
     modal.remove();
   };
 
 
-  /* =========================
-     FORM SUBMIT
-     ========================= */
+  /* =======================================================
+     SUBMIT
+     ======================================================= */
 
   recordForm.onsubmit =
     async e => {
@@ -1433,13 +1888,15 @@ function form(m, record = {}) {
 
       const v =
         Object.fromEntries(
-          new FormData(recordForm)
+          new FormData(
+            recordForm
+          )
         );
 
 
-      /* =========================
-         CONVERT NUMBERS
-         ========================= */
+      /* =====================================================
+         NUMERIC FIELDS
+         ===================================================== */
 
       if (
         "invested_value" in v
@@ -1465,9 +1922,9 @@ function form(m, record = {}) {
       }
 
 
-      /* =========================
-         OWNERSHIP LOGIC
-         ========================= */
+      /* =====================================================
+         USER OWNERSHIP
+         ===================================================== */
 
       if (
         !record.id &&
@@ -1479,7 +1936,9 @@ function form(m, record = {}) {
             "clients",
             "leads",
             "investments"
-          ].includes(m.table)
+          ].includes(
+            m.table
+          )
         ) {
 
           v.advisor_id =
@@ -1511,9 +1970,9 @@ function form(m, record = {}) {
       }
 
 
-      /* =========================
-         SAVE TO SUPABASE
-         ========================= */
+      /* =====================================================
+         SAVE
+         ===================================================== */
 
       try {
 
@@ -1523,11 +1982,15 @@ function form(m, record = {}) {
         let result;
 
 
-        if (record.id) {
+        if (
+          record.id
+        ) {
 
           result =
             await c
-              .from(m.table)
+              .from(
+                m.table
+              )
               .update(v)
               .eq(
                 "id",
@@ -1538,52 +2001,51 @@ function form(m, record = {}) {
 
           result =
             await c
-              .from(m.table)
+              .from(
+                m.table
+              )
               .insert(v);
 
         }
 
 
-        if (result.error) {
+        if (
+          result.error
+        ) {
+
           throw result.error;
+
         }
 
 
-        /* =========================
+        /* ===================================================
            SUCCESS
-           ========================= */
+           =================================================== */
 
         modal.remove();
 
 
         toast(
           record.id
-            ? `${
-                isInvestment
-                  ? "Investment"
-                  : m.title.slice(0, -1)
-              } updated successfully`
-            : `${
-                isInvestment
-                  ? "Investment"
-                  : m.title.slice(0, -1)
-              } added successfully`
+            ? `${formTitle} updated successfully`
+            : `${formTitle} added successfully`
         );
 
 
         await render();
 
+
       } catch (error) {
 
         console.error(
-          "Save error:",
+          `${formTitle} save error:`,
           error
         );
 
 
         toast(
           error.message ||
-          "Unable to save record"
+          `Unable to save ${formTitle.toLowerCase()}`
         );
 
       }
@@ -1612,8 +2074,7 @@ async function render() {
               modules[active]
             )
 
-          : active ===
-            "reports"
+          : active === "reports"
 
             ? await reports()
 
@@ -1637,8 +2098,10 @@ async function render() {
                 </div>
 
                 <div class="card">
+
                   Reports and settings are
                   secured by roles in Supabase.
+
                 </div>
 
               `);
@@ -1665,6 +2128,7 @@ async function render() {
 
 
     wire();
+
 
   } catch (x) {
 
@@ -1699,9 +2163,10 @@ async function render() {
 
 function wire() {
 
-  /* =========================
+
+  /* =======================================================
      NAVIGATION
-     ========================= */
+     ======================================================= */
 
   document
     .querySelectorAll(
@@ -1709,23 +2174,24 @@ function wire() {
     )
     .forEach(button => {
 
-      button.onclick = () => {
+      button.onclick =
+        () => {
 
-        active =
-          button.dataset.nav;
+          active =
+            button.dataset.nav;
 
-        q = "";
+          q = "";
 
-        render();
+          render();
 
-      };
+        };
 
     });
 
 
-  /* =========================
-     GLOBAL SEARCH
-     ========================= */
+  /* =======================================================
+     SEARCH
+     ======================================================= */
 
   const gs =
     document.querySelector(
@@ -1757,9 +2223,9 @@ function wire() {
   }
 
 
-  /* =========================
+  /* =======================================================
      LOGOUT
-     ========================= */
+     ======================================================= */
 
   const logoutBtn =
     document.querySelector(
@@ -1881,7 +2347,9 @@ function wire() {
               await (
                 await db()
               )
-                .from(m.table)
+                .from(
+                  m.table
+                )
                 .select("*")
                 .eq(
                   "id",
@@ -1890,7 +2358,9 @@ function wire() {
                 .single();
 
 
-            if (result.error) {
+            if (
+              result.error
+            ) {
 
               toast(
                 result.error.message
@@ -1905,12 +2375,14 @@ function wire() {
               result.data
             );
 
+
           } catch (error) {
 
             console.error(
               "Edit error:",
               error
             );
+
 
             toast(
               error.message ||
@@ -1963,7 +2435,9 @@ function wire() {
                 );
 
 
-            if (result.error) {
+            if (
+              result.error
+            ) {
 
               toast(
                 result.error.message
@@ -1980,12 +2454,14 @@ function wire() {
 
             await render();
 
+
           } catch (error) {
 
             console.error(
               "Delete error:",
               error
             );
+
 
             toast(
               error.message ||
@@ -2002,10 +2478,11 @@ function wire() {
 
 
 /* =========================================================
-   AUTH / INITIAL LOAD
+   AUTHENTICATION / INITIAL LOAD
    ========================================================= */
 
 requireUser()
+
   .then(
     async u => {
 
@@ -2017,7 +2494,9 @@ requireUser()
         await (
           await db()
         )
-          .from("profiles")
+          .from(
+            "profiles"
+          )
           .select(
             "id, role"
           )
@@ -2028,7 +2507,9 @@ requireUser()
           .single();
 
 
-      if (result.error) {
+      if (
+        result.error
+      ) {
 
         throw new Error(
           "Your account profile is missing. Ask an administrator to provision it."
@@ -2045,6 +2526,7 @@ requireUser()
 
     }
   )
+
   .catch(
     error => {
 
