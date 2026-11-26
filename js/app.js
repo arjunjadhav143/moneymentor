@@ -124,9 +124,21 @@ const modules = {
 
 
 let active = "dashboard";
+let selectedClientId = null;
 let q = "";
 let user;
 let profile;
+
+
+function openClientPortfolio(clientId) {
+  if (!clientId) return;
+  selectedClientId = clientId;
+  active = "client_portfolio";
+  q = "";
+  const gs = document.querySelector("#global-search");
+  if (gs) gs.value = "";
+  render();
+}
 
 
 /* =========================================================
@@ -288,6 +300,12 @@ function shell(body) {
     "settings"
   ];
 
+  const activeNav = (
+    active === "client_portfolio"
+      ? "clients"
+      : active
+  );
+
 
   return `
 
@@ -314,7 +332,7 @@ function shell(body) {
                   class="
                     nav-btn
                     ${
-                      active === x
+                      activeNav === x
                         ? "active"
                         : ""
                     }
@@ -3008,6 +3026,8 @@ async function list(m) {
     throw error;
   }
 
+  const isClientsTable = m.table === "clients";
+
 
   return shell(`
 
@@ -3091,7 +3111,13 @@ async function list(m) {
                   .map(
                     x => `
 
-                      <tr>
+                      <tr
+                        ${
+                          isClientsTable
+                            ? `data-open-client="${esc(x.id)}" style="cursor:pointer;" title="Open ${esc(x.full_name || "client")} portfolio"`
+                            : ""
+                        }
+                      >
 
                         ${m.fields
                           .map(
@@ -3120,6 +3146,18 @@ async function list(m) {
                                       </span>
                                     `
 
+                                    : isClientsTable && f === "full_name"
+                                      ? `
+                                        <button
+                                          type="button"
+                                          class="link-btn"
+                                          style="padding:0;font-weight:600;text-align:left;"
+                                          data-open-client="${esc(x.id)}"
+                                        >
+                                          ${esc(x[f])}
+                                        </button>
+                                      `
+
                                     : esc(
                                         x[f]
                                       )
@@ -3133,6 +3171,19 @@ async function list(m) {
 
 
                         <td>
+
+                          ${
+                            isClientsTable
+                              ? `
+                                <button
+                                  class="action"
+                                  data-open-client="${esc(x.id)}"
+                                >
+                                  Portfolio
+                                </button>
+                              `
+                              : ""
+                          }
 
                           <button
                             class="action"
@@ -3177,6 +3228,401 @@ async function list(m) {
           `
       }
 
+    </div>
+
+  `);
+
+}
+
+
+/* =========================================================
+   CLIENT PORTFOLIO DASHBOARD
+   ========================================================= */
+
+async function clientPortfolio(clientId) {
+
+  const c =
+    await db();
+
+  const [
+    clientRes,
+    invRes,
+    taskRes,
+    commRes
+  ] = await Promise.all([
+    c
+      .from("clients")
+      .select("*")
+      .eq("id", clientId)
+      .single(),
+
+    c
+      .from("investments")
+      .select("*")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false }),
+
+    c
+      .from("tasks")
+      .select("*")
+      .eq("client_id", clientId)
+      .order("due_date", { ascending: true }),
+
+    c
+      .from("communications")
+      .select("*")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false })
+      .limit(20)
+  ]);
+
+  if (clientRes.error) {
+    throw clientRes.error;
+  }
+
+  const client = clientRes.data;
+  const allInvestments = invRes.error ? [] : (invRes.data || []);
+  const allTasks = taskRes.error ? [] : (taskRes.data || []);
+  const allComms = commRes.error ? [] : (commRes.data || []);
+
+  // Optional search filter within the client's portfolio
+  const term = q.trim().toLowerCase();
+  const investments = term
+    ? allInvestments.filter(x =>
+        [x.product, x.provider, x.scheme, x.investment_type, x.status]
+          .some(v => String(v || "").toLowerCase().includes(term))
+      )
+    : allInvestments;
+
+  // Portfolio totals across all client holdings
+  const totals = allInvestments.reduce(
+    (acc, x) => ({
+      invested: acc.invested + Number(x.invested_value || 0),
+      current: acc.current + Number(x.current_value || 0)
+    }),
+    { invested: 0, current: 0 }
+  );
+
+  const gain = totals.current - totals.invested;
+  const returnPct = totals.invested
+    ? ((gain / totals.invested) * 100).toFixed(2)
+    : "0.00";
+
+  // Asset allocation breakdown by product
+  const byProduct = Object.values(
+    allInvestments.reduce((map, x) => {
+      const key = x.product || "Other";
+      map[key] = {
+        product: key,
+        value: (map[key]?.value || 0) + Number(x.current_value || 0)
+      };
+      return map;
+    }, {})
+  ).sort((a, b) => b.value - a.value);
+
+  return shell(`
+
+    <div class="page-head">
+
+      <div>
+
+        <div style="margin-bottom:8px;">
+          <button
+            type="button"
+            class="link-btn"
+            data-nav="clients"
+            style="padding:0;font-size:13px;"
+          >
+            ← Back to Clients
+          </button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <h1>${esc(client.full_name || "Client Portfolio")}</h1>
+          ${
+            client.status
+              ? `<span class="badge ${esc(client.status)}">${esc(client.status)}</span>`
+              : ""
+          }
+          ${
+            client.risk_profile
+              ? `<span class="mm-chart-badge">${esc(client.risk_profile)} RISK</span>`
+              : ""
+          }
+        </div>
+
+        <p>
+          ${esc(client.email || "No email")}
+          · ${esc(client.mobile || "No mobile")}
+          ${client.city ? `· ${esc(client.city)}` : ""}
+        </p>
+
+      </div>
+
+
+      <div class="quick-actions">
+
+        <button
+          class="button"
+          data-add="investments"
+          data-client-id="${esc(client.id)}"
+        >
+          + Add Investment
+        </button>
+
+        <button
+          class="button ghost"
+          data-add="tasks"
+          data-client-id="${esc(client.id)}"
+        >
+          + Task
+        </button>
+
+        <button
+          class="button ghost"
+          data-add="communications"
+          data-client-id="${esc(client.id)}"
+        >
+          + Log Note
+        </button>
+
+        <button
+          class="button ghost"
+          data-edit="${esc(client.id)}"
+          data-table="clients"
+        >
+          Edit Profile
+        </button>
+
+      </div>
+
+    </div>
+
+
+    <!-- KPI SUMMARY -->
+    <div class="grid">
+
+      <div class="card">
+        <div class="metric">Total Invested</div>
+        <div class="number money-number">${money(totals.invested)}</div>
+      </div>
+
+      <div class="card">
+        <div class="metric">Current Portfolio Value</div>
+        <div class="number money-number">${money(totals.current)}</div>
+      </div>
+
+      <div class="card">
+        <div class="metric">Net Gain / Loss</div>
+        <div class="number money-number ${gain < 0 ? "danger-text" : "success-text"}">
+          ${gain >= 0 ? "+" : ""}${money(gain)}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="metric">Overall Return</div>
+        <div class="number ${gain < 0 ? "danger-text" : "success-text"}">
+          ${gain >= 0 ? "+" : ""}${returnPct}%
+        </div>
+      </div>
+
+    </div>
+
+
+    <!-- HOLDINGS TABLE -->
+    <div class="card table-card" style="margin-top:20px;">
+
+      <div class="table-tools" style="justify-content:space-between;">
+        <div>
+          <h3 style="margin:0;font-size:16px;">Portfolio Holdings</h3>
+          <span class="metric">${investments.length} holding(s)</span>
+        </div>
+
+        <button
+          class="button"
+          data-add="investments"
+          data-client-id="${esc(client.id)}"
+        >
+          + Add Holding
+        </button>
+      </div>
+
+      ${
+        investments.length
+          ? `
+            <table>
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Provider</th>
+                  <th>Scheme</th>
+                  <th>Invested</th>
+                  <th>Current Value</th>
+                  <th>Gain / Loss</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${investments
+                  .map(inv => {
+                    const invGain =
+                      Number(inv.current_value || 0) -
+                      Number(inv.invested_value || 0);
+                    return `
+                      <tr>
+                        <td>${esc(inv.product)}</td>
+                        <td>${esc(inv.provider)}</td>
+                        <td>${esc(inv.scheme)}</td>
+                        <td>${money(inv.invested_value)}</td>
+                        <td><strong>${money(inv.current_value)}</strong></td>
+                        <td class="${invGain < 0 ? "danger-text" : "success-text"}">
+                          ${invGain >= 0 ? "+" : ""}${money(invGain)}
+                        </td>
+                        <td>
+                          <span class="badge ${esc(inv.status)}">
+                            ${esc(inv.status)}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            class="action"
+                            data-edit="${esc(inv.id)}"
+                            data-table="investments"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            class="action"
+                            data-delete="${esc(inv.id)}"
+                            data-table="investments"
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          `
+          : `
+            <div class="empty">
+              No portfolio holdings recorded for ${esc(client.full_name || "this client")} yet.
+            </div>
+          `
+      }
+
+    </div>
+
+
+    <!-- ALLOCATION, TASKS & NOTES -->
+    <div class="grid two">
+
+      <div class="card">
+        <div class="card-title">
+          <div>
+            <h3>Asset Allocation</h3>
+            <p>Current value by product category</p>
+          </div>
+        </div>
+
+        ${chartRows(
+          byProduct,
+          "value",
+          "product",
+          "Add investments to view asset allocation."
+        )}
+      </div>
+
+
+      <div class="card">
+        <div class="card-title">
+          <div>
+            <h3>Client Tasks & Follow-ups</h3>
+            <p>${allTasks.length} task(s) linked to this client</p>
+          </div>
+          <button
+            class="action"
+            data-add="tasks"
+            data-client-id="${esc(client.id)}"
+          >
+            + Add
+          </button>
+        </div>
+
+        ${
+          allTasks.length
+            ? `
+              <div class="activity-list">
+                ${allTasks
+                  .map(
+                    t => `
+                      <div>
+                        <span>
+                          <strong>${esc(t.title)}</strong>
+                          <small>${esc(t.priority || "Normal")} · Due ${dateKey(t.due_date)}</small>
+                        </span>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          <span class="badge ${esc(t.status)}">${esc(t.status)}</span>
+                          <button
+                            class="action"
+                            data-edit="${esc(t.id)}"
+                            data-table="tasks"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      </div>
+                    `
+                  )
+                  .join("")}
+              </div>
+            `
+            : `<div class="empty" style="padding:24px 0;">No tasks for this client yet.</div>`
+        }
+      </div>
+
+    </div>
+
+
+    <div class="card" style="margin-top:18px;">
+      <div class="card-title">
+        <div>
+          <h3>Advisor Notes & Communications</h3>
+          <p>Recent client interactions</p>
+        </div>
+        <button
+          class="action"
+          data-add="communications"
+          data-client-id="${esc(client.id)}"
+        >
+          + Log Communication
+        </button>
+      </div>
+
+      ${
+        allComms.length
+          ? `
+            <div class="activity-list">
+              ${allComms
+                .map(
+                  cm => `
+                    <div>
+                      <span>
+                        <strong>${esc(cm.channel || "Note")} (${esc(cm.direction || "Outbound")})</strong>
+                        <small>${esc(cm.message)}</small>
+                      </span>
+                      <span class="badge ${esc(cm.status)}">${esc(cm.status || "Logged")}</span>
+                    </div>
+                  `
+                )
+                .join("")}
+            </div>
+          `
+          : `<div class="empty" style="padding:24px 0;">No communications logged for this client yet.</div>`
+      }
     </div>
 
   `);
@@ -3990,8 +4436,25 @@ function form(
 
 
       /* ===================================================
-         OWNERSHIP
+         CLIENT LINK & OWNERSHIP
          =================================================== */
+
+      if (
+        record.client_id &&
+        [
+          "investments",
+          "tasks",
+          "communications"
+        ].includes(
+          m.table
+        )
+      ) {
+
+        v.client_id =
+          record.client_id;
+
+      }
+
 
       if (
         !record.id &&
@@ -4095,8 +4558,8 @@ function form(
 
         toast(
           record.id
-            ? "Investment updated"
-            : "Investment added"
+            ? `${m.title.slice(0, -1)} updated`
+            : `${m.title.slice(0, -1)} added`
         );
 
 
@@ -4110,14 +4573,14 @@ function form(
       ) {
 
         console.error(
-          "Investment save error:",
+          "Save error:",
           error
         );
 
 
         toast(
           error.message ||
-          "Unable to save investment"
+          "Unable to save record"
         );
 
       }
@@ -4141,6 +4604,11 @@ async function render() {
       "dashboard"
 
         ? await dashboard()
+
+
+        : active === "client_portfolio" && selectedClientId
+
+          ? await clientPortfolio(selectedClientId)
 
 
         : modules[active]
@@ -4451,7 +4919,43 @@ function wire() {
             }
 
 
-            form(m);
+            const preset =
+              b.dataset.clientId
+                ? { client_id: b.dataset.clientId }
+                : {};
+
+
+            form(m, preset);
+
+          };
+
+      }
+    );
+
+
+  /* =======================================================
+     OPEN CLIENT PORTFOLIO (ROW OR NAME CLICK)
+     ======================================================= */
+
+  document
+    .querySelectorAll(
+      "[data-open-client]"
+    )
+    .forEach(
+      el => {
+
+        el.onclick =
+          e => {
+
+            // Ignore clicks on Edit / Delete action buttons inside the row
+            if (
+              e.target.closest("[data-edit], [data-delete]")
+            ) {
+              return;
+            }
+
+            e.stopPropagation();
+            openClientPortfolio(el.dataset.openClient);
 
           };
 
