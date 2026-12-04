@@ -129,12 +129,26 @@ let q = "";
 let user;
 let profile;
 
+function clientRoute(clientId) {
+  return `#clients/${encodeURIComponent(clientId)}`;
+}
+
+function syncClientRoute(clientId) {
+  history.pushState({}, "", clientRoute(clientId));
+}
+
+function readClientRoute() {
+  const match = location.hash.match(/^#clients\/([^/]+)$/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 
 function openClientPortfolio(clientId) {
   if (!clientId) return;
   selectedClientId = clientId;
   active = "client_portfolio";
   q = "";
+  syncClientRoute(clientId);
   const gs = document.querySelector("#global-search");
   if (gs) gs.value = "";
   render();
@@ -3114,7 +3128,7 @@ async function list(m) {
                       <tr
                         ${
                           isClientsTable
-                            ? `data-open-client="${esc(x.id)}" style="cursor:pointer;" title="Open ${esc(x.full_name || "client")} portfolio"`
+                            ? `data-open-client="${esc(x.id)}" class="client-row" tabindex="0" role="link" title="Open ${esc(x.full_name || "client")} dashboard"`
                             : ""
                         }
                       >
@@ -3276,14 +3290,29 @@ async function clientPortfolio(clientId) {
       .limit(20)
   ]);
 
+  const failedRequest = [clientRes, invRes, taskRes, commRes].find(result => result.error);
+
+  if (failedRequest) {
+    // RLS is the authorization boundary: an inaccessible or invalid ID must
+    // never be rendered as another client's dashboard.
+    if (failedRequest === clientRes && clientRes.error.code === "PGRST116") {
+      throw Error("Client not found or you do not have access to this record.");
+    }
+    throw failedRequest.error;
+  }
+
+  if (!clientRes.data) {
+    throw Error("Client not found or you do not have access to this record.");
+  }
+
   if (clientRes.error) {
     throw clientRes.error;
   }
 
   const client = clientRes.data;
-  const allInvestments = invRes.error ? [] : (invRes.data || []);
-  const allTasks = taskRes.error ? [] : (taskRes.data || []);
-  const allComms = commRes.error ? [] : (commRes.data || []);
+  const allInvestments = invRes.data || [];
+  const allTasks = taskRes.data || [];
+  const allComms = commRes.data || [];
 
   // Optional search filter within the client's portfolio
   const term = q.trim().toLowerCase();
@@ -3325,6 +3354,14 @@ async function clientPortfolio(clientId) {
     <div class="page-head">
 
       <div>
+
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <button type="button" class="link-btn" data-nav="dashboard">Dashboard</button>
+          <span>/</span>
+          <button type="button" class="link-btn" data-nav="clients">Clients</button>
+          <span>/</span>
+          <strong>${esc(client.full_name || "Client")}</strong>
+        </nav>
 
         <div style="margin-bottom:8px;">
           <button
@@ -3398,6 +3435,24 @@ async function clientPortfolio(clientId) {
 
     </div>
 
+    <section class="client-profile-card" aria-label="Client profile">
+      <div class="client-avatar" aria-hidden="true">
+        ${esc((client.full_name || "C").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase())}
+      </div>
+      <div class="client-profile-main">
+        <span class="metric">Client profile</span>
+        <h2>${esc(client.full_name || "Unnamed client")}</h2>
+        <div class="client-profile-details">
+          <span><b>Client ID</b>${esc(client.id)}</span>
+          <span><b>Email</b>${esc(client.email || "Not provided")}</span>
+          <span><b>Phone</b>${esc(client.mobile || "Not provided")}</span>
+          <span><b>Address</b>${esc(client.city || "Not provided")}</span>
+          <span><b>Registered</b>${dateKey(client.created_at)}</span>
+          <span><b>Status</b>${esc(client.status || "Not set")}</span>
+        </div>
+      </div>
+    </section>
+
 
     <!-- KPI SUMMARY -->
     <div class="grid">
@@ -3424,6 +3479,11 @@ async function clientPortfolio(clientId) {
         <div class="number ${gain < 0 ? "danger-text" : "success-text"}">
           ${gain >= 0 ? "+" : ""}${returnPct}%
         </div>
+      </div>
+
+      <div class="card">
+        <div class="metric">Active Investments</div>
+        <div class="number">${allInvestments.filter(x => String(x.status || "").toLowerCase() === "active").length}</div>
       </div>
 
     </div>
@@ -3459,6 +3519,7 @@ async function clientPortfolio(clientId) {
                   <th>Invested</th>
                   <th>Current Value</th>
                   <th>Gain / Loss</th>
+                  <th>Investment Date</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -3479,6 +3540,7 @@ async function clientPortfolio(clientId) {
                         <td class="${invGain < 0 ? "danger-text" : "success-text"}">
                           ${invGain >= 0 ? "+" : ""}${money(invGain)}
                         </td>
+                        <td>${dateKey(inv.created_at)}</td>
                         <td>
                           <span class="badge ${esc(inv.status)}">
                             ${esc(inv.status)}
@@ -3582,6 +3644,16 @@ async function clientPortfolio(clientId) {
             `
             : `<div class="empty" style="padding:24px 0;">No tasks for this client yet.</div>`
         }
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <div>
+            <h3>Portfolio Performance</h3>
+            <p>Historical values are not stored in the current database.</p>
+          </div>
+        </div>
+        <div class="empty chart-empty">Performance history will appear when portfolio valuation snapshots are available.</div>
       </div>
 
     </div>
@@ -4596,6 +4668,11 @@ function form(
 
 async function render() {
 
+  const app = document.querySelector("#app");
+  if (app) {
+    app.innerHTML = shell(`<div class="empty" role="status">Loading client data…</div>`);
+  }
+
   try {
 
     let content =
@@ -4659,12 +4736,6 @@ async function render() {
                 </div>
 
               `);
-
-
-    const app =
-      document.querySelector(
-        "#app"
-      );
 
 
     if (!app) {
@@ -4788,6 +4859,9 @@ function wire() {
 
             q =
               "";
+
+            selectedClientId = null;
+            if (location.hash) history.pushState({}, "", location.pathname + location.search);
 
 
             render();
@@ -4961,6 +5035,15 @@ function wire() {
 
       }
     );
+
+  document.querySelectorAll("tr[data-open-client]").forEach(row => {
+    row.onkeydown = e => {
+      if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button, a, input, select, textarea")) {
+        e.preventDefault();
+        openClientPortfolio(row.dataset.openClient);
+      }
+    };
+  });
 
 
   /* =======================================================
@@ -5188,6 +5271,20 @@ requireUser()
 
       profile =
         result.data;
+
+      const routedClientId = readClientRoute();
+      if (routedClientId) {
+        selectedClientId = routedClientId;
+        active = "client_portfolio";
+      }
+
+      window.onpopstate = () => {
+        const clientId = readClientRoute();
+        selectedClientId = clientId;
+        active = clientId ? "client_portfolio" : "clients";
+        q = "";
+        render();
+      };
 
 
       ensureDashboardStyles();
