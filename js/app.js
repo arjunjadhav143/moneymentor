@@ -128,6 +128,28 @@ let selectedClientId = null;
 let q = "";
 let user;
 let profile;
+let notificationUnreadCount = 0;
+let alertFilter = "all";
+
+function indiaDateParts(date = new Date()) {
+  return Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", weekday: "long"
+  }).formatToParts(date).filter(x => x.type !== "literal").map(x => [x.type, x.value]));
+}
+
+function todayIndia() {
+  const parts = indiaDateParts();
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function daysFromToday(date) {
+  if (!date) return null;
+  return Math.round((Date.parse(`${String(date).slice(0, 10)}T00:00:00Z`) - Date.parse(`${todayIndia()}T00:00:00Z`)) / 86400000);
+}
+
+function alertPriority(priority) {
+  return String(priority || "Medium").toLowerCase();
+}
 
 function clientRoute(clientId) {
   return `#clients/${encodeURIComponent(clientId)}`;
@@ -401,6 +423,11 @@ function shell(body) {
 
 
           <div class="topbar-actions">
+
+            <button class="notification-bell" type="button" data-nav="communications" aria-label="Open notifications">
+              <span aria-hidden="true">🔔</span>
+              ${notificationUnreadCount ? `<b>${notificationUnreadCount > 99 ? "99+" : notificationUnreadCount}</b>` : ""}
+            </button>
 
             <a
               href="./import-data.html"
@@ -2993,6 +3020,92 @@ async function startRealtime() {
    LIST
    ========================================================= */
 
+function alertCard(label, count, tone, icon) {
+  return `<div class="alert-summary ${tone}"><span>${icon}</span><div><small>${esc(label)}</small><strong>${count}</strong></div></div>`;
+}
+
+function alertItem(alert) {
+  const clientAction = alert.client_id ? `<button class="action" data-open-client="${esc(alert.client_id)}">View client</button>` : "";
+  const taskAction = alert.task_id && alert.status !== "Completed" ? `<button class="action" data-complete-task="${esc(alert.task_id)}">Complete</button><button class="action" data-edit="${esc(alert.task_id)}" data-table="tasks">Edit</button>` : "";
+  const notificationActions = alert.id ? `
+    <button class="action" data-alert-read="${esc(alert.id)}" data-alert-read-value="${alert.read_at ? "false" : "true"}">${alert.read_at ? "Unread" : "Read"}</button>
+    <button class="action" data-alert-snooze="${esc(alert.id)}">Snooze</button>
+    <button class="action danger-action" data-alert-dismiss="${esc(alert.id)}">Dismiss</button>` : "";
+  const greeting = alert.greeting ? `<button class="action" data-copy-alert="${esc(alert.greeting)}">Copy greeting</button>` : "";
+  return `<article class="alert-item ${alertPriority(alert.priority)} ${alert.read_at ? "is-read" : ""}">
+    <div class="alert-icon">${esc(alert.icon || "•")}</div><div class="alert-copy">
+      <div class="alert-meta"><span class="alert-category">${esc(alert.category)}</span><span class="priority ${alertPriority(alert.priority)}">${esc(alert.priority || "Medium")}</span>${alert.read_at ? "" : '<span class="unread-dot" aria-label="Unread"></span>'}</div>
+      <h3>${esc(alert.title)}</h3><p>${esc(alert.description || "")}</p>
+      <small>${esc(alert.client_name || "")} ${alert.due_date ? `· ${esc(dateKey(alert.due_date))}` : ""}</small>
+      <div class="alert-actions">${greeting}${taskAction}${clientAction}${notificationActions}</div>
+    </div></article>`;
+}
+
+async function communicationsCenter() {
+  const c = await db();
+  const today = todayIndia();
+  const end = new Date(`${today}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 30);
+  const endDate = end.toISOString().slice(0, 10);
+  const [tasksRes, clientsRes, investmentsRes, notificationsRes, holidaysRes] = await Promise.all([
+    c.from("tasks").select("id,title,client_id,priority,due_date,status").neq("status", "Completed").order("due_date", { ascending: true }),
+    c.from("clients").select("id,full_name,risk_profile,status"),
+    c.from("investments").select("client_id,invested_value,current_value,status").eq("status", "Active"),
+    c.from("notifications").select("*").eq("is_dismissed", false).or(`snoozed_until.is.null,snoozed_until.lte.${new Date().toISOString()}`).order("scheduled_at", { ascending: true }).limit(100),
+    c.from("holiday_events").select("*").eq("region", "IN-MH").gte("event_date", today).lte("event_date", endDate).order("event_date", { ascending: true })
+  ]);
+  const required = [tasksRes, clientsRes, investmentsRes];
+  const failure = required.find(x => x.error);
+  if (failure) throw failure.error;
+  // A pre-migration database keeps communications usable and displays the migration requirement.
+  const holidayEvents = holidaysRes.error ? [] : (holidaysRes.data || []);
+  const clients = clientsRes.data || [];
+  const clientById = new Map(clients.map(x => [x.id, x]));
+  const alerts = [];
+  const add = alert => alerts.push({ priority: "Medium", category: "General Reminders", icon: "•", ...alert });
+  (notificationsRes.data || []).forEach(n => add({ ...n, title: n.title || n.type || "Notification", description: n.description || n.message || "", client_name: clientById.get(n.client_id)?.full_name, category: n.category || "Important Notifications", icon: "🔔" }));
+  (tasksRes.data || []).forEach(task => {
+    const days = daysFromToday(task.due_date);
+    if (days === null || days > 7) return;
+    const client = clientById.get(task.client_id);
+    add({ task_id: task.id, client_id: task.client_id, client_name: client?.full_name, title: task.title, description: days < 0 ? `Overdue by ${Math.abs(days)} day(s).` : days === 0 ? "Due today." : days === 1 ? "Due tomorrow." : `Due in ${days} days.`, due_date: task.due_date, priority: days < 0 || task.priority === "Urgent" ? "Critical" : task.priority === "High" ? "High" : "Medium", category: "Tasks & Follow-ups", icon: "✓", status: task.status, derived: true });
+  });
+  holidayEvents.forEach(event => {
+    const days = daysFromToday(event.event_date);
+    add({ title: event.name, description: days === 0 ? "Today — consider sending a client greeting." : `In ${days} day(s).`, due_date: event.event_date, priority: days <= 3 ? "High" : "Low", category: "Festivals & Holidays", icon: "✦", greeting: event.greeting || `Warm wishes for ${event.name}. Wishing you and your family prosperity and well-being.` });
+  });
+  const investmentByClient = (investmentsRes.data || []).reduce((map, inv) => { const item = map.get(inv.client_id) || { invested: 0, current: 0 }; item.invested += Number(inv.invested_value || 0); item.current += Number(inv.current_value || 0); map.set(inv.client_id, item); return map; }, new Map());
+  clients.forEach(client => {
+    if (!client.risk_profile) add({ client_id: client.id, client_name: client.full_name, title: "Risk profile needs review", description: "No client risk profile is recorded.", priority: "Medium", category: "Client Risk Alerts", icon: "⚑", derived: true });
+    const portfolio = investmentByClient.get(client.id);
+    if (portfolio && portfolio.current < portfolio.invested) add({ client_id: client.id, client_name: client.full_name, title: "Portfolio value below invested value", description: `${money(portfolio.invested - portfolio.current)} below the recorded invested value. Review based on actual holdings.`, priority: "High", category: "Client Risk Alerts", icon: "⚠", derived: true });
+    if (client.risk_profile === "Aggressive") add({ client_id: client.id, client_name: client.full_name, title: "Aggressive risk profile", description: "Existing client risk profile — schedule a review when appropriate.", priority: "Low", category: "Client Risk Alerts", icon: "⚑", derived: true });
+  });
+  notificationUnreadCount = (notificationsRes.data || []).filter(n => !n.read_at).length;
+  const visible = alerts.filter(a => {
+    const days = daysFromToday(a.due_date || a.scheduled_at);
+    if (alertFilter === "today") return days === 0;
+    if (alertFilter === "upcoming") return days !== null && days > 0;
+    if (alertFilter === "overdue") return days !== null && days < 0;
+    if (alertFilter === "critical") return ["critical", "high"].includes(alertPriority(a.priority));
+    if (alertFilter === "read") return !!a.read_at;
+    if (alertFilter === "unread") return !a.read_at;
+    return true;
+  });
+  const overdue = alerts.filter(a => daysFromToday(a.due_date) < 0).length;
+  const todayTasks = alerts.filter(a => a.category === "Tasks & Follow-ups" && daysFromToday(a.due_date) === 0).length;
+  const critical = alerts.filter(a => ["critical", "high"].includes(alertPriority(a.priority))).length;
+  const upcoming = alerts.filter(a => { const days = daysFromToday(a.due_date); return days !== null && days > 0 && days <= 30; }).length;
+  const formatted = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  return shell(`
+    <div class="page-head alert-head"><div><span class="eyebrow">Daily briefing · Asia/Kolkata</span><h1>Communications & alerts</h1><p>${esc(formatted)} · ${alerts.length} actionable alert(s)</p></div><div class="quick-actions"><button class="button ghost" data-refresh-alerts>↻ Refresh</button><button class="button" data-add="communications">+ Communication</button></div></div>
+    <section class="alert-summary-grid">${alertCard("Critical Alerts", critical, "critical", "⚠")}${alertCard("Today's Reminders", todayTasks, "today", "✓")}${alertCard("Upcoming Events", upcoming, "upcoming", "✦")}${alertCard("Overdue Follow-ups", overdue, "overdue", "⌛")}</section>
+    ${notificationsRes.error || holidaysRes.error ? '<div class="notice">Apply the Smart Alerts migration to enable persisted notifications and the holiday calendar. Live task and portfolio alerts remain available.</div>' : ""}
+    <section class="alert-toolbar"><div class="alert-filters">${["all","today","upcoming","overdue","critical","read","unread"].map(x => `<button class="${alertFilter === x ? "active" : ""}" data-alert-filter="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join("")}</div><span class="metric">${visible.length} shown</span></section>
+    <section class="alert-layout"><div class="card alert-feed"><div class="card-title"><div><h3>Notification center</h3><p>Tasks, portfolio signals, holidays and saved notifications.</p></div></div>${visible.length ? visible.map(alertItem).join("") : '<div class="empty">No alerts match this filter.</div>'}</div><aside class="card alert-timeline"><div class="card-title"><div><h3>Upcoming events</h3><p>Next 30 days</p></div></div>${holidayEvents.length ? holidayEvents.slice(0, 8).map(x => `<div class="timeline-event"><b>${esc(dateKey(x.event_date))}</b><span>${esc(x.name)}<small>${daysFromToday(x.event_date) === 0 ? "Today" : `${daysFromToday(x.event_date)} days remaining`}</small></span></div>`).join("") : '<div class="empty chart-empty">No synced holiday events in the next 30 days.</div>'}</aside></section>
+  `);
+}
+
 async function list(m) {
 
   const c =
@@ -4688,6 +4801,11 @@ async function render() {
           ? await clientPortfolio(selectedClientId)
 
 
+        : active === "communications"
+
+          ? await communicationsCenter()
+
+
         : modules[active]
 
           ? await list(
@@ -5042,6 +5160,54 @@ function wire() {
         e.preventDefault();
         openClientPortfolio(row.dataset.openClient);
       }
+    };
+  });
+
+  document.querySelectorAll("[data-alert-filter]").forEach(button => {
+    button.onclick = () => { alertFilter = button.dataset.alertFilter; render(); };
+  });
+
+  const refreshAlerts = document.querySelector("[data-refresh-alerts]");
+  if (refreshAlerts) refreshAlerts.onclick = () => render();
+
+  document.querySelectorAll("[data-alert-read]").forEach(button => {
+    button.onclick = async () => {
+      const value = button.dataset.alertReadValue === "true" ? new Date().toISOString() : null;
+      const result = await (await db()).from("notifications").update({ read_at: value }).eq("id", button.dataset.alertRead);
+      if (result.error) return toast(result.error.message);
+      render();
+    };
+  });
+
+  document.querySelectorAll("[data-alert-dismiss]").forEach(button => {
+    button.onclick = async () => {
+      const result = await (await db()).from("notifications").update({ is_dismissed: true }).eq("id", button.dataset.alertDismiss);
+      if (result.error) return toast(result.error.message);
+      render();
+    };
+  });
+
+  document.querySelectorAll("[data-alert-snooze]").forEach(button => {
+    button.onclick = async () => {
+      const until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const result = await (await db()).from("notifications").update({ snoozed_until: until }).eq("id", button.dataset.alertSnooze);
+      if (result.error) return toast(result.error.message);
+      toast("Alert snoozed for 24 hours"); render();
+    };
+  });
+
+  document.querySelectorAll("[data-complete-task]").forEach(button => {
+    button.onclick = async () => {
+      const result = await (await db()).from("tasks").update({ status: "Completed" }).eq("id", button.dataset.completeTask);
+      if (result.error) return toast(result.error.message);
+      toast("Task marked complete"); render();
+    };
+  });
+
+  document.querySelectorAll("[data-copy-alert]").forEach(button => {
+    button.onclick = async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copyAlert); toast("Greeting copied"); }
+      catch { toast("Unable to copy the greeting"); }
     };
   });
 
