@@ -151,6 +151,18 @@ function alertPriority(priority) {
   return String(priority || "Medium").toLowerCase();
 }
 
+async function calendarRequest(endpoint, payload = {}) {
+  const session = await (await db()).auth.getSession();
+  const response = await fetch(`/.netlify/functions/${endpoint}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.data.session?.access_token || ""}` },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(data.error || "Google Calendar request failed.");
+  return data;
+}
+
 function clientRoute(clientId) {
   return `#clients/${encodeURIComponent(clientId)}`;
 }
@@ -3819,6 +3831,22 @@ async function clientPortfolio(clientId) {
    REPORTS
    ========================================================= */
 
+function settings() {
+  const status = location.hash === "#calendar=connected"
+    ? '<div class="notice">Google Calendar connected. You can now import events or sync tasks.</div>'
+    : location.hash.startsWith("#calendar-error=")
+      ? `<div class="notice">${esc(decodeURIComponent(location.hash.slice("#calendar-error=".length)))}</div>`
+      : "";
+  return shell(`
+    <div class="page-head"><div><h1>Settings</h1><p>Configure secure workspace integrations.</p></div></div>
+    ${status}
+    <div class="card integration-card">
+      <div><h2>Google Calendar</h2><p>Import upcoming Calendar events into your alerts and sync your assigned CRM tasks as Calendar events.</p><small>Google authorization stays server-side. No messages are sent automatically.</small></div>
+      <div class="quick-actions"><button class="button" data-google-connect>Connect Google Calendar</button><button class="button ghost" data-google-import>Import upcoming events</button></div>
+    </div>
+  `);
+}
+
 async function reports() {
 
   const c =
@@ -4713,7 +4741,9 @@ function form(
               .eq(
                 "id",
                 record.id
-              );
+              )
+              .select("id")
+              .single();
 
         }
 
@@ -4724,7 +4754,9 @@ function form(
               .from(
                 m.table
               )
-              .insert(v);
+              .insert(v)
+              .select("id")
+              .single();
 
         }
 
@@ -4746,6 +4778,14 @@ function form(
             ? `${m.title.slice(0, -1)} updated`
             : `${m.title.slice(0, -1)} added`
         );
+
+        if (m.table === "tasks" && result.data?.id) {
+          calendarRequest("google-calendar-sync-task", { taskId: result.data.id })
+            .catch(error => {
+              // Saving the CRM task must not depend on an optional calendar connection.
+              if (!String(error.message).includes("Connect Google Calendar")) toast("Task saved; Google Calendar sync needs attention.");
+            });
+        }
 
 
         await render();
@@ -4811,6 +4851,11 @@ async function render() {
           ? await list(
               modules[active]
             )
+
+
+          : active === "settings"
+
+            ? settings()
 
 
           : active ===
@@ -5169,6 +5214,18 @@ function wire() {
 
   const refreshAlerts = document.querySelector("[data-refresh-alerts]");
   if (refreshAlerts) refreshAlerts.onclick = () => render();
+
+  const googleConnect = document.querySelector("[data-google-connect]");
+  if (googleConnect) googleConnect.onclick = async () => {
+    try { const { authorizationUrl } = await calendarRequest("google-calendar-connect"); location.assign(authorizationUrl); }
+    catch (error) { toast(error.message || "Unable to start Google Calendar connection."); }
+  };
+
+  const googleImport = document.querySelector("[data-google-import]");
+  if (googleImport) googleImport.onclick = async () => {
+    try { const result = await calendarRequest("google-calendar-sync-events"); toast(`${result.imported || 0} Google Calendar event(s) imported`); }
+    catch (error) { toast(error.message || "Unable to import calendar events."); }
+  };
 
   document.querySelectorAll("[data-alert-read]").forEach(button => {
     button.onclick = async () => {
