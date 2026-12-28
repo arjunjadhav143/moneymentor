@@ -2,16 +2,96 @@ import { requireUser } from "./supabase.js";
 
 const MAX_FILES = 10, MAX_BYTES = 20 * 1024 * 1024;
 const COMPANY_OPTIONS = ["NJ Trading", "Star Health Insurance", "Fund India"];
+const SENTINEL_NULLS = new Set(["", "-", "--", "---", "n/a", "na", "null", "none", "nil"]);
+
 const fields = [
   ["client_name", "Client Name"], ["company", "Company"], ["client_ucc", "Client UCC"], ["folio_no", "Folio No"], ["folio_status", "Folio Status"], ["amc", "AMC"], ["scheme", "Scheme"], ["option", "Option"], ["balance_units", "Balance Units"], ["current_value", "Current Value"], ["equity", "Equity"], ["debt", "Debt"], ["hybrid", "Hybrid"], ["total", "Total"], ["joined_date", "Joined Date"], ["pan", "PAN"], ["dob", "DOB"], ["address", "Address"], ["city", "City"], ["pin_code", "Pin code"], ["mobile_no", "Mobile No"], ["email", "Email"], ["phone_res", "Phone_Res"], ["occupation", "Occupation"], ["mode_of_holding", "Mode of Holding"], ["guardian_dob", "Guardian DOB"], ["bank_acc_no", "Bank Acc No"], ["bank_name", "Bank Name"], ["bank_branch", "Bank Branch"], ["bank_address", "Bank Address"], ["account_type", "Account type"], ["ifsc_code", "IFSC Code"], ["first_nominee", "1st Nominee"], ["relation", "Relation with Investor"], ["nominee_percent", "1st Nominee %"], ["bo_id", "BO_ID"]
 ];
+
+const EXTRA_ALIASES = {
+  client_name: ["Investor Name", "Investor"],
+  pan: ["First Holder PAN"],
+  dob: ["First holder DOB"],
+  bank_acc_no: ["Bank Ac No.", "Bank Ac No"],
+  bank_address: ["Bank Adrress"], // handles literal typo in RTA/NJ export
+  first_nominee: ["1st Nominee Name"]
+};
 
 const state = { sources: [], active: null, mapping: {}, company: COMPANY_OPTIONS[0] };
 const $ = value => document.querySelector(value);
 const normal = value => String(value || "").toLowerCase().trim().replace(/[_.-]+/g, " ").replace(/\s+/g, " ");
 const esc = value => String(value ?? "").replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
 const ext = file => file.name.split(".").pop().toLowerCase();
-const aliases = Object.fromEntries(fields.map(([key, label]) => [key, [label, label.replace("_", " ")].map(normal)]));
+const aliases = Object.fromEntries(
+  fields.map(([key, label]) => [
+    key,
+    [label, label.replace("_", " "), ...(EXTRA_ALIASES[key] || [])].map(normal)
+  ])
+);
+
+function cleanValue(raw) {
+  if (raw === null || raw === undefined) return "";
+  const s = String(raw).replace(/\s+/g, " ").trim();
+  return SENTINEL_NULLS.has(s.toLowerCase()) ? "" : s;
+}
+
+function parseFlexibleDate(raw) {
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    return { value: raw.toISOString().slice(0, 10), valid: true };
+  }
+  const s = cleanValue(raw);
+  if (!s) return { value: "", valid: true };
+
+  // ISO YYYY-MM-DD (used by Guardian DOB in RTA export)
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+  if (m) {
+    const iso = `${m[1]}-${m[2]}-${m[3]}`;
+    const dt = new Date(`${iso}T00:00:00Z`);
+    const valid = dt.getUTCFullYear() === +m[1] && dt.getUTCMonth() + 1 === +m[2] && dt.getUTCDate() === +m[3];
+    return { value: valid ? iso : "", valid };
+  }
+
+  // DD-MM-YYYY or DD/MM/YYYY (used by First holder DOB & NJ reports)
+  m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (m) {
+    const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    const dt = new Date(`${iso}T00:00:00Z`);
+    const valid = dt.getUTCFullYear() === +m[3] && dt.getUTCMonth() + 1 === +m[2] && dt.getUTCDate() === +m[1];
+    return { value: valid ? iso : "", valid };
+  }
+
+  // Fallback for SheetJS short formats (e.g. M/D/YY or D-MMM-YYYY)
+  const fallback = Date.parse(s);
+  if (!Number.isNaN(fallback)) {
+    return { value: new Date(fallback).toISOString().slice(0, 10), valid: true };
+  }
+
+  return { value: "", valid: false };
+}
+
+function parseIndianMobile(raw) {
+  const s = cleanValue(raw);
+  if (!s) return { value: "", valid: true }; // '-' and blank allowed (mobile is nullable)
+  let digits = s.replace(/\.0+$/, "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  const valid = /^[6-9]\d{9}$/.test(digits);
+  return { value: valid ? digits : s, valid };
+}
+
+function parseNumeric(raw, { isPercent = false } = {}) {
+  const s = cleanValue(raw);
+  if (!s) return { value: "", valid: true }; // '-' and blank allowed
+  const cleaned = s.replace(/[,₹%\s]/g, "");
+  const n = Number(cleaned);
+  if (!Number.isFinite(n) || n < 0) return { value: "", valid: false };
+  if (isPercent) {
+    if (n > 100) return { value: "", valid: false };
+    // Treat '0' / '0.00' as omitted (AMC did not supply percentage)
+    return { value: n === 0 ? "" : String(Number(n.toFixed(2))), valid: true };
+  }
+  return { value: String(n), valid: true };
+}
 
 function step(number) {
   document.querySelectorAll("[data-step]").forEach(item => item.classList.toggle("active", +item.dataset.step <= number));
@@ -20,7 +100,7 @@ function step(number) {
 function value(row, key) {
   // Return the selected static company value instead of reading from a mapped column
   if (key === "company") return state.company;
-  return state.mapping[key] ? String(row[state.mapping[key]] || "").trim() : "";
+  return state.mapping[key] ? cleanValue(row[state.mapping[key]]) : "";
 }
 
 function mapHeaders(headers) {
@@ -109,20 +189,31 @@ function renderMap() {
 }
 
 function validate(row) {
-  const issues = [], pan = value(row, "pan"), email = value(row, "email"), mobile = value(row, "mobile_no").replace(/\D/g, ""), ifsc = value(row, "ifsc_code");
+  const issues = [];
+  const pan = value(row, "pan").toUpperCase();
+  const email = value(row, "email");
+  const mobileRes = parseIndianMobile(state.mapping.mobile_no ? row[state.mapping.mobile_no] : "");
+  const ifsc = value(row, "ifsc_code").toUpperCase();
+
   if (!value(row, "client_name") && !value(row, "client_ucc") && !pan) issues.push("Missing client identifier");
-  if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(pan)) issues.push("Invalid PAN");
+  if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) issues.push("Invalid PAN");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) issues.push("Invalid email");
-  if (mobile && !/^\d{10}$/.test(mobile)) issues.push("Invalid mobile");
-  if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(ifsc)) issues.push("Invalid IFSC");
+  if (!mobileRes.valid) issues.push("Invalid mobile");
+  if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) issues.push("Invalid IFSC");
+
   ["joined_date", "dob", "guardian_dob"].forEach(key => {
-    const item = value(row, key);
-    if (item && Number.isNaN(Date.parse(item))) issues.push(`Invalid ${key}`);
+    const raw = state.mapping[key] ? row[state.mapping[key]] : "";
+    if (!parseFlexibleDate(raw).valid) issues.push(`Invalid ${key}`);
   });
-  ["balance_units", "current_value", "equity", "debt", "hybrid", "total", "nominee_percent"].forEach(key => {
-    const item = value(row, key);
-    if (item && !Number.isFinite(Number(item.replace(/[,₹]/g, "")))) issues.push(`Invalid ${key}`);
+
+  ["balance_units", "current_value", "equity", "debt", "hybrid", "total"].forEach(key => {
+    const raw = state.mapping[key] ? row[state.mapping[key]] : "";
+    if (!parseNumeric(raw).valid) issues.push(`Invalid ${key}`);
   });
+
+  const nomRaw = state.mapping.nominee_percent ? row[state.mapping.nominee_percent] : "";
+  if (!parseNumeric(nomRaw, { isPercent: true }).valid) issues.push("Invalid nominee_percent");
+
   return issues;
 }
 
@@ -141,4 +232,4 @@ function review() {
 
 $("#file-input").onchange = event => files(event.target.files);
 $("#validate-button").onclick = review;
-requireUser().then(() => step(1)).catch(() => {});
+requireUser().then(() => step(1)).catch(() => {})
