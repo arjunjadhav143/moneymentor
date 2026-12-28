@@ -1,4 +1,4 @@
-import { db, requireUser } from "./supabase.js";
+import { db, requireUser, clearSessionPersistence } from "./supabase.js";
 
 
 /* =========================================================
@@ -342,10 +342,16 @@ function chartRows(
 function shell(body) {
 
   const navItems = [
-    "dashboard",
-    ...Object.keys(modules),
-    "reports",
-    "settings"
+    ["dashboard", "Dashboard"],
+    ["clients", "Clients"],
+    ["investments", "Investment"],
+    ["insurance", "Insurance"],
+    ["income_tax", "Income Tax"],
+    ["leads", "Leads"],
+    ["tasks", "Tasks"],
+    ["communications", "Communication"],
+    ["settings", "Settings"],
+    ["about_me", "About Me"]
   ];
 
   const activeNav = (
@@ -374,22 +380,21 @@ function shell(body) {
 
           ${navItems
             .map(
-              x => `
+              ([key, label]) => `
 
                 <button
                   class="
                     nav-btn
                     ${
-                      activeNav === x
+                      activeNav === key
                         ? "active"
                         : ""
                     }
                   "
-                  data-nav="${x}"
+                  data-nav="${key}"
                 >
                   ${
-                    x[0].toUpperCase() +
-                    x.slice(1)
+                    label
                   }
                 </button>
 
@@ -3565,14 +3570,16 @@ async function clientPortfolio(clientId) {
         ${esc((client.full_name || "C").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase())}
       </div>
       <div class="client-profile-main">
-        <span class="metric">Client profile</span>
+        <span class="metric">Client personal dashboard</span>
         <h2>${esc(client.full_name || "Unnamed client")}</h2>
         <div class="client-profile-details">
           <span><b>Client ID</b>${esc(client.id)}</span>
+          <span><b>Company / Platform</b>${esc(client.company || "Not provided")}</span>
+          <span><b>Client UCC</b>${esc(client.client_ucc || "Not provided")}</span>
           <span><b>Email</b>${esc(client.email || "Not provided")}</span>
           <span><b>Phone</b>${esc(client.mobile || "Not provided")}</span>
-          <span><b>Address</b>${esc(client.city || "Not provided")}</span>
-          <span><b>Registered</b>${dateKey(client.created_at)}</span>
+          <span><b>City</b>${esc(client.city || "Not provided")}</span>
+          <span><b>Joined</b>${dateKey(client.joined_date || client.created_at)}</span>
           <span><b>Status</b>${esc(client.status || "Not set")}</span>
         </div>
       </div>
@@ -3704,6 +3711,25 @@ async function clientPortfolio(clientId) {
     </div>
 
 
+    <div class="grid two" style="margin-top:20px;">
+      <div class="card">
+        <div class="card-title"><div><h3>Personal Information</h3><p>Identity and contact information linked to this Client ID.</p></div></div>
+        <div class="client-profile-details">
+          <span><b>PAN</b>${client.pan ? "Stored securely" : "Not provided"}</span>
+          <span><b>Date of birth</b>${client.dob ? dateKey(client.dob) : "Not provided"}</span>
+          <span><b>Occupation</b>${esc(client.occupation || "Not provided")}</span>
+          <span><b>Holding mode</b>${esc(client.mode_of_holding || "Not provided")}</span>
+          <span><b>Residence phone</b>${esc(client.phone_res || "Not provided")}</span>
+          <span><b>Guardian DOB</b>${client.guardian_dob ? dateKey(client.guardian_dob) : "Not provided"}</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><div><h3>Protected financial records</h3><p>Bank accounts, nominees, documents, insurance, and tax records are client-scoped.</p></div></div>
+        <div class="empty chart-empty">These sections will appear here after the reviewed financial schema and RLS migration is applied. Sensitive values will be masked in list views.</div>
+      </div>
+    </div>
+
+
     <!-- ALLOCATION, TASKS & NOTES -->
     <div class="grid two">
 
@@ -3830,6 +3856,22 @@ async function clientPortfolio(clientId) {
 /* =========================================================
    REPORTS
    ========================================================= */
+
+function unavailableFinancialModule(title, description) {
+  return shell(`
+    <div class="page-head"><div><h1>${esc(title)}</h1><p>${esc(description)}</p></div></div>
+    <div class="notice">This module is reserved for authenticated financial records. Apply the reviewed Financial CRM schema migration and security policies before enabling it.</div>
+  `);
+}
+
+function aboutMe() {
+  const created = profile?.created_at ? new Date(profile.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "—";
+  return shell(`
+    <div class="page-head"><div><h1>About Me</h1><p>Your authenticated Money Mentor account.</p></div></div>
+    <div class="card"><dl class="profile-details"><div><dt>Name</dt><dd>${esc(profile?.full_name || "—")}</dd></div><div><dt>Email</dt><dd>${esc(user?.email || "—")}</dd></div><div><dt>Role</dt><dd>${esc(profile?.role || "—")}</dd></div><div><dt>Account created</dt><dd>${esc(created)}</dd></div></dl>
+    <p class="metric">Profile editing and administrator management will be available after the approved role/security migration.</p></div>
+  `);
+}
 
 function settings() {
   const status = location.hash === "#calendar=connected"
@@ -4845,6 +4887,14 @@ async function render() {
 
           ? await communicationsCenter()
 
+        : active === "insurance"
+
+          ? unavailableFinancialModule("Insurance", "Manage verified insurance policies, renewals, premiums, and nominees.")
+
+        : active === "income_tax"
+
+          ? unavailableFinancialModule("Income Tax", "Manage verified ITR filings, tax documents, payments, and refunds.")
+
 
         : modules[active]
 
@@ -4856,6 +4906,10 @@ async function render() {
           : active === "settings"
 
             ? settings()
+
+          : active === "about_me"
+
+            ? aboutMe()
 
 
           : active ===
@@ -5092,6 +5146,8 @@ function wire() {
           )
             .auth
             .signOut();
+
+          clearSessionPersistence();
 
 
           location.href =
@@ -5472,7 +5528,7 @@ requireUser()
             "profiles"
           )
           .select(
-            "id, role"
+            "id, full_name, role, created_at"
           )
           .eq(
             "id",
@@ -5494,6 +5550,13 @@ requireUser()
 
       profile =
         result.data;
+
+      (await db()).auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_OUT") {
+          clearSessionPersistence();
+          location.replace("login.html?reason=session-expired");
+        }
+      });
 
       const routedClientId = readClientRoute();
       if (routedClientId) {
