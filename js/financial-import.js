@@ -1,8 +1,9 @@
-import { requireUser } from "./supabase.js";
+import * as sb from "./supabase.js";
 
 const MAX_FILES = 10, MAX_BYTES = 20 * 1024 * 1024;
 const COMPANY_OPTIONS = ["NJ Trading", "Star Health Insurance", "Fund India"];
 const SENTINEL_NULLS = new Set(["", "-", "--", "---", "n/a", "na", "null", "none", "nil"]);
+const COMMIT_ENDPOINT = "/.netlify/functions/financial-import-commit";
 
 const fields = [
   ["client_name", "Client Name"], ["company", "Company"], ["client_ucc", "Client UCC"], ["folio_no", "Folio No"], ["folio_status", "Folio Status"], ["amc", "AMC"], ["scheme", "Scheme"], ["option", "Option"], ["balance_units", "Balance Units"], ["current_value", "Current Value"], ["equity", "Equity"], ["debt", "Debt"], ["hybrid", "Hybrid"], ["total", "Total"], ["joined_date", "Joined Date"], ["pan", "PAN"], ["dob", "DOB"], ["address", "Address"], ["city", "City"], ["pin_code", "Pin code"], ["mobile_no", "Mobile No"], ["email", "Email"], ["phone_res", "Phone_Res"], ["occupation", "Occupation"], ["mode_of_holding", "Mode of Holding"], ["guardian_dob", "Guardian DOB"], ["bank_acc_no", "Bank Acc No"], ["bank_name", "Bank Name"], ["bank_branch", "Bank Branch"], ["bank_address", "Bank Address"], ["account_type", "Account type"], ["ifsc_code", "IFSC Code"], ["first_nominee", "1st Nominee"], ["relation", "Relation with Investor"], ["nominee_percent", "1st Nominee %"], ["bo_id", "BO_ID"]
@@ -17,7 +18,7 @@ const EXTRA_ALIASES = {
   first_nominee: ["1st Nominee Name"]
 };
 
-const state = { sources: [], active: null, mapping: {}, company: COMPANY_OPTIONS[0] };
+const state = { sources: [], active: null, mapping: {}, company: COMPANY_OPTIONS[0], lastRecords: [], isImporting: false };
 const $ = value => document.querySelector(value);
 const normal = value => String(value || "").toLowerCase().trim().replace(/[_.-]+/g, " ").replace(/\s+/g, " ");
 const esc = value => String(value ?? "").replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
@@ -28,6 +29,35 @@ const aliases = Object.fromEntries(
     [label, label.replace("_", " "), ...(EXTRA_ALIASES[key] || [])].map(normal)
   ])
 );
+
+function getImportButton() {
+  return (
+    $("#import-button") ||
+    $("#commit-button") ||
+    [...document.querySelectorAll("#review-panel button, button")].find(btn =>
+      /import reviewed records/i.test(btn.textContent || "")
+    ) ||
+    null
+  );
+}
+
+function setImportButtonState(enabled, label) {
+  const btn = getImportButton();
+  if (!btn) return;
+  btn.disabled = !enabled;
+  btn.removeAttribute("aria-disabled");
+  if (!enabled) btn.setAttribute("aria-disabled", "true");
+  if (label) btn.textContent = label;
+}
+
+async function getAccessToken() {
+  const client = sb.supabase || sb.default || sb.client || null;
+  if (client && client.auth && typeof client.auth.getSession === "function") {
+    const { data } = await client.auth.getSession();
+    return data?.session?.access_token || null;
+  }
+  return null;
+}
 
 function cleanValue(raw) {
   if (raw === null || raw === undefined) return "";
@@ -217,19 +247,108 @@ function validate(row) {
   return issues;
 }
 
+function buildCommitPayload(records) {
+  return {
+    source_name: state.active?.name || "uploaded-sheet",
+    company: state.company,
+    mapping: { ...state.mapping },
+    rows: records.map(record => {
+      const normalized = {};
+      for (const [key] of fields) {
+        if (key === "company") {
+          normalized.company = state.company;
+        } else if (["joined_date", "dob", "guardian_dob"].includes(key)) {
+          normalized[key] = parseFlexibleDate(state.mapping[key] ? record.row[state.mapping[key]] : "").value;
+        } else if (key === "mobile_no") {
+          normalized[key] = parseIndianMobile(state.mapping[key] ? record.row[state.mapping[key]] : "").value;
+        } else if (key === "nominee_percent") {
+          normalized[key] = parseNumeric(state.mapping[key] ? record.row[state.mapping[key]] : "", { isPercent: true }).value;
+        } else if (["balance_units", "current_value", "equity", "debt", "hybrid", "total"].includes(key)) {
+          normalized[key] = parseNumeric(state.mapping[key] ? record.row[state.mapping[key]] : "").value;
+        } else {
+          normalized[key] = value(record.row, key);
+        }
+      }
+      return {
+        source_row_number: record.line,
+        raw_data: record.row,
+        normalized_data: normalized
+      };
+    })
+  };
+}
+
+async function commitImport() {
+  if (state.isImporting) return;
+  const invalid = state.lastRecords.filter(r => r.issues.length).length;
+  if (!state.lastRecords.length || invalid > 0) {
+    $("#import-readiness").textContent = "Resolve all validation issues before importing.";
+    return;
+  }
+
+  state.isImporting = true;
+  setImportButtonState(false, "Importing...");
+  $("#import-readiness").textContent = `Submitting ${state.lastRecords.length} validated record(s) to the secure server transaction...`;
+
+  try {
+    const token = await getAccessToken();
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const response = await fetch(COMMIT_ENDPOINT, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(buildCommitPayload(state.lastRecords))
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(result.error || result.message || `Import failed (HTTP ${response.status}).`);
+    }
+
+    const count = result.processed_rows ?? result.imported_count ?? state.lastRecords.length;
+    $("#import-readiness").textContent = `Import complete: ${count} record(s) committed atomically.`;
+    setImportButtonState(false, "Import completed");
+  } catch (error) {
+    $("#import-readiness").textContent = `Import error: ${error.message}`;
+    setImportButtonState(true, "Import reviewed records");
+  } finally {
+    state.isImporting = false;
+  }
+}
+
+function wireImportButton() {
+  const btn = getImportButton();
+  if (btn) btn.onclick = commitImport;
+}
+
 function review() {
   const records = state.active.rows.map((row, index) => ({ row, line: index + 2, issues: validate(row) }));
+  state.lastRecords = records;
   const valid = records.filter(record => !record.issues.length).length;
+  const invalid = records.length - valid;
+
   step(5);
   $("#review-panel").hidden = false;
-  $("#review-summary").innerHTML = [["Extracted", records.length], ["Valid", valid], ["Invalid", records.length - valid], ["Manual review", records.length - valid]].map(([label, count]) => `<div class="stat-card"><strong>${count}</strong><span>${label}</span></div>`).join("");
+  $("#review-summary").innerHTML = [["Extracted", records.length], ["Valid", valid], ["Invalid", invalid], ["Manual review", invalid]].map(([label, count]) => `<div class="stat-card"><strong>${count}</strong><span>${label}</span></div>`).join("");
   $("#validation-issues").innerHTML = records.filter(record => record.issues.length).slice(0, 20).map(record => `<p class="notice">Row ${record.line}: ${esc(record.issues.join(", "))}</p>`).join("") || "<p class=\"notice\">No field-level validation errors found. Secure duplicate matching occurs during the server-side import phase.</p>";
   const cols = ["client_name", "company", "client_ucc", "pan", "folio_no", "amc", "scheme", "current_value"];
   $("#preview-head").innerHTML = `<tr>${cols.map(key => `<th>${fields.find(field => field[0] === key)[1]}</th>`).join("")}<th>Result</th></tr>`;
   $("#preview-body").innerHTML = records.slice(0, 50).map(record => `<tr>${cols.map(key => `<td>${esc(value(record.row, key))}</td>`).join("")}<td>${record.issues.length ? "Needs review" : "Ready"}</td></tr>`).join("");
-  $("#import-readiness").textContent = "Import is disabled until the reviewed schema migration and server-side transaction endpoint are deployed. No source data has been uploaded or written.";
+
+  wireImportButton();
+  if (records.length > 0 && invalid === 0) {
+    $("#import-readiness").textContent = `Ready to import ${valid} validated record(s) via the secure server transaction.`;
+    setImportButtonState(true, "Import reviewed records");
+  } else {
+    $("#import-readiness").textContent = `${invalid} row(s) need attention before importing.`;
+    setImportButtonState(false, "Import reviewed records");
+  }
 }
 
 $("#file-input").onchange = event => files(event.target.files);
 $("#validate-button").onclick = review;
-requireUser().then(() => step(1)).catch(() => {})
+sb.requireUser().then(() => {
+  step(1);
+  wireImportButton();
+}).catch(() => {});
