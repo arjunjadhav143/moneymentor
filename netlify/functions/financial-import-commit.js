@@ -201,7 +201,7 @@ async function supabaseFetch(supabaseUrl, serviceKey, path, options = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
-exports.handler = async function handler(event) {
+export async function handler(event) {
   if (event.httpMethod !== "POST") {
     return json(405, { error: "Method not allowed. Use POST." });
   }
