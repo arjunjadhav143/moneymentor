@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Financial Import · Money Mentor</title>
+
+  <link
+    rel="stylesheet"
+    href="css/style.css"
+  >
+</head>
+
+<body>
+  <div class="app-shell import-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-badge">MM</span>
+        <span>Money Mentor</span>
+      </div>
+      <nav class="nav" aria-label="CRM navigation">
+        <a href="dashboard.html#dashboard">Dashboard</a>
+        <a href="dashboard.html#clients">Clients</a>
+        <a href="dashboard.html#investment">Investment</a>
+        <a href="dashboard.html#insurance">Insurance</a>
+        <a href="dashboard.html#income-tax">Income Tax</a>
+        <a href="dashboard.html#leads">Leads</a>
+        <a href="dashboard.html#tasks">Tasks</a>
+        <a href="dashboard.html#communication">Communication</a>
+        <a href="dashboard.html#settings">Settings</a>
+        <a class="active" href="import-data.html">Import financial data</a>
+      </nav>
+    </aside>
+
+    <main class="main content">
+      <header class="topbar page-header">
+        <div>
+          <h1>Import financial data</h1>
+          <p class="muted">Upload CSV, XLS, XLSX, or PDF statements, map columns, validate rows, and commit atomically.</p>
+        </div>
+        <a class="action" href="dashboard.html">Back to dashboard</a>
+      </header>
+
+      <div class="import-steps" aria-label="Import progress">
+        <span class="active" data-step="1">1. Upload files</span>
+        <span data-step="2">2. Extract</span>
+        <span data-step="3">3. Map columns</span>
+        <span data-step="4">4. Validate</span>
+        <span data-step="5">5. Review &amp; import</span>
+      </div>
+
+      <section class="panel card" id="upload-panel">
+        <h2>1. Select source files</h2>
+        <p id="upload-message">Choose up to 10 files (max 20 MB each). Supported formats: CSV, XLS, XLSX, PDF.</p>
+        <input id="file-input" type="file" multiple accept=".csv,.xls,.xlsx,.pdf">
+        <div id="file-list"></div>
+      </section>
+
+      <section class="panel card" id="mapping-panel" hidden>
+        <h2>2. Review &amp; map columns</h2>
+        <div id="source-list"></div>
+        <p id="mapping-summary"></p>
+        <div id="mapping-grid"></div>
+        <button id="validate-button" class="action primary" type="button">Validate &amp; preview records</button>
+      </section>
+
+      <section class="panel card" id="review-panel" hidden>
+        <h2>3. Validation &amp; preview</h2>
+        <div id="review-summary"></div>
+        <div id="validation-issues"></div>
+        <div class="table-wrap">
+          <table>
+            <thead id="preview-head"></thead>
+            <tbody id="preview-body"></tbody>
+          </table>
+        </div>
+        <p id="import-readiness" class="notice">Waiting for validation.</p>
+        <button id="import-button" class="action primary" type="button" disabled>Import reviewed records</button>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/runtime-config.js"></script>
+
+  <!-- SheetJS -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Money Mentor Financial Import -->
+  <script
+    type="module"
+    src="js/financial-import.js"
+  ></script>
+</body>
+</html>
