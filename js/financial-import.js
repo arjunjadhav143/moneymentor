@@ -1,4 +1,4 @@
-import * as sb from "./supabase.js";
+import { db, requireUser } from "./supabase.js";
 
 const MAX_FILES = 10, MAX_BYTES = 20 * 1024 * 1024;
 const COMPANY_OPTIONS = ["NJ Trading", "Star Health Insurance", "Fund India"];
@@ -51,12 +51,9 @@ function setImportButtonState(enabled, label) {
 }
 
 async function getAccessToken() {
-  const client = sb.supabase || sb.default || sb.client || null;
-  if (client && client.auth && typeof client.auth.getSession === "function") {
-    const { data } = await client.auth.getSession();
-    return data?.session?.access_token || null;
-  }
-  return null;
+  const client = await db();
+  const { data } = await client.auth.getSession();
+  return data?.session?.access_token || null;
 }
 
 function cleanValue(raw) {
@@ -348,7 +345,7 @@ function review() {
 
 $("#file-input").onchange = event => files(event.target.files);
 $("#validate-button").onclick = review;
-sb.requireUser().then(() => {
+requireUser().then(() => {
   step(1);
   wireImportButton();
 }).catch(() => {});
