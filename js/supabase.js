@@ -32,6 +32,11 @@ export async function db() {
   return client;
 }
 
+export async function getAccessToken() {
+  const sessionResult = await (await db()).auth.getSession();
+  return sessionResult.data?.session?.access_token || null;
+}
+
 export async function requireUser() {
   const sessionResult = await (await db()).auth.getSession();
   if (!sessionResult.data.session) {
