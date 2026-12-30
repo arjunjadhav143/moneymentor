@@ -244,6 +244,42 @@ function validate(row) {
   return issues;
 }
 
+function identifier(row, key) {
+  const raw = value(row, key);
+  if (!raw) return "";
+  return key === "pan" ? raw.toUpperCase().replace(/\s/g, "") : raw.toUpperCase().replace(/\s+/g, "");
+}
+
+function detectBatchMatches(records) {
+  const byIdentifier = new Map();
+  records.forEach(record => {
+    ["client_id", "client_ucc", "pan"].forEach(key => {
+      const id = identifier(record.row, key);
+      if (id) {
+        const bucket = `${key}:${id}`;
+        if (!byIdentifier.has(bucket)) byIdentifier.set(bucket, []);
+        byIdentifier.get(bucket).push(record);
+      }
+    });
+  });
+  records.forEach(record => {
+    const issues = [];
+    ["client_id", "client_ucc", "pan"].forEach(key => {
+      const id = identifier(record.row, key);
+      if (id && byIdentifier.get(`${key}:${id}`)?.length > 1) issues.push(`${key} repeats in this batch`);
+    });
+    const ucc = identifier(record.row, "client_ucc");
+    const pan = identifier(record.row, "pan");
+    if (ucc && pan) {
+      const uccRows = byIdentifier.get(`client_ucc:${ucc}`) || [];
+      const panRows = byIdentifier.get(`pan:${pan}`) || [];
+      if (uccRows.some(item => identifier(item.row, "pan") && identifier(item.row, "pan") !== pan) || panRows.some(item => identifier(item.row, "client_ucc") && identifier(item.row, "client_ucc") !== ucc)) issues.push("UCC and PAN identify conflicting records");
+    }
+    record.matchIssues = issues;
+    record.matchStatus = issues.length ? "MANUAL_REVIEW" : "NEW_OR_UNMATCHED";
+  });
+}
+
 function buildCommitPayload(records) {
   return {
     source_name: state.active?.name || "uploaded-sheet",
@@ -269,7 +305,9 @@ function buildCommitPayload(records) {
       return {
         source_row_number: record.line,
         raw_data: record.row,
-        normalized_data: normalized
+        normalized_data: normalized,
+        match_status: record.matchStatus,
+        match_issues: record.matchIssues || []
       };
     })
   };
@@ -278,8 +316,9 @@ function buildCommitPayload(records) {
 async function commitImport() {
   if (state.isImporting) return;
   const invalid = state.lastRecords.filter(r => r.issues.length).length;
-  if (!state.lastRecords.length || invalid > 0) {
-    $("#import-readiness").textContent = "Resolve all validation issues before importing.";
+  const manual = state.lastRecords.filter(r => r.matchStatus === "MANUAL_REVIEW").length;
+  if (!state.lastRecords.length || invalid > 0 || manual > 0) {
+    $("#import-readiness").textContent = manual > 0 ? "Resolve all duplicate or ambiguous matches before importing." : "Resolve all validation issues before importing.";
     return;
   }
 
@@ -321,24 +360,27 @@ function wireImportButton() {
 
 function review() {
   const records = state.active.rows.map((row, index) => ({ row, line: index + 2, issues: validate(row) }));
+  detectBatchMatches(records);
   state.lastRecords = records;
   const valid = records.filter(record => !record.issues.length).length;
   const invalid = records.length - valid;
+  const manual = records.filter(record => record.matchStatus === "MANUAL_REVIEW").length;
 
   step(5);
   $("#review-panel").hidden = false;
-  $("#review-summary").innerHTML = [["Extracted", records.length], ["Valid", valid], ["Invalid", invalid], ["Manual review", invalid]].map(([label, count]) => `<div class="stat-card"><strong>${count}</strong><span>${label}</span></div>`).join("");
-  $("#validation-issues").innerHTML = records.filter(record => record.issues.length).slice(0, 20).map(record => `<p class="notice">Row ${record.line}: ${esc(record.issues.join(", "))}</p>`).join("") || "<p class=\"notice\">No field-level validation errors found. Secure duplicate matching occurs during the server-side import phase.</p>";
+  $("#review-summary").innerHTML = [["Extracted", records.length], ["Valid", valid], ["Invalid", invalid], ["Manual review", manual]].map(([label, count]) => `<div class="stat-card"><strong>${count}</strong><span>${label}</span></div>`).join("");
+  const issues = records.flatMap(record => [...record.issues, ...(record.matchIssues || [])].map(issue => `<p class="notice">Row ${record.line}: ${esc(issue)}</p>`));
+  $("#validation-issues").innerHTML = issues.slice(0, 50).join("") || "<p class=\"notice\">No validation or duplicate conflicts found. Existing-client matching is performed server-side by Client ID, UCC, then PAN; names are never used for automatic matching.</p>";
   const cols = ["client_name", "company", "client_ucc", "pan", "folio_no", "amc", "scheme", "current_value"];
   $("#preview-head").innerHTML = `<tr>${cols.map(key => `<th>${fields.find(field => field[0] === key)[1]}</th>`).join("")}<th>Result</th></tr>`;
-  $("#preview-body").innerHTML = records.slice(0, 50).map(record => `<tr>${cols.map(key => `<td>${esc(value(record.row, key))}</td>`).join("")}<td>${record.issues.length ? "Needs review" : "Ready"}</td></tr>`).join("");
+  $("#preview-body").innerHTML = records.slice(0, 50).map(record => `<tr>${cols.map(key => `<td>${esc(value(record.row, key))}</td>`).join("")}<td>${record.issues.length ? "Invalid" : record.matchStatus === "MANUAL_REVIEW" ? "Manual review" : "Ready"}</td></tr>`).join("");
 
   wireImportButton();
-  if (records.length > 0 && invalid === 0) {
+  if (records.length > 0 && invalid === 0 && manual === 0) {
     $("#import-readiness").textContent = `Ready to import ${valid} validated record(s) via the secure server transaction.`;
     setImportButtonState(true, "Import reviewed records");
   } else {
-    $("#import-readiness").textContent = `${invalid} row(s) need attention before importing.`;
+    $("#import-readiness").textContent = `${invalid + manual} row(s) need attention before importing (${manual} duplicate/ambiguous).`;
     setImportButtonState(false, "Import reviewed records");
   }
 }
