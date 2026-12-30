@@ -62,6 +62,11 @@ function cleanValue(raw) {
   return SENTINEL_NULLS.has(s.toLowerCase()) ? "" : s;
 }
 
+function normalizeFolioBase(folioNo) {
+  const s = cleanValue(folioNo);
+  return s ? s.split("/")[0].trim().toUpperCase() : "";
+}
+
 function parseFlexibleDate(raw) {
   if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
     return { value: raw.toISOString().slice(0, 10), valid: true };
@@ -87,7 +92,6 @@ function parseFlexibleDate(raw) {
     return { value: valid ? iso : "", valid };
   }
 
-  // Fallback for SheetJS short formats (e.g. M/D/YY or D-MMM-YYYY)
   const fallback = Date.parse(s);
   if (!Number.isNaN(fallback)) {
     return { value: new Date(fallback).toISOString().slice(0, 10), valid: true };
@@ -98,7 +102,7 @@ function parseFlexibleDate(raw) {
 
 function parseIndianMobile(raw) {
   const s = cleanValue(raw);
-  if (!s) return { value: "", valid: true }; // '-' and blank allowed (mobile is nullable)
+  if (!s) return { value: "", valid: true };
   let digits = s.replace(/\.0+$/, "").replace(/\D/g, "");
   if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
   if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
@@ -108,13 +112,12 @@ function parseIndianMobile(raw) {
 
 function parseNumeric(raw, { isPercent = false } = {}) {
   const s = cleanValue(raw);
-  if (!s) return { value: "", valid: true }; // '-' and blank allowed
+  if (!s) return { value: "", valid: true };
   const cleaned = s.replace(/[,₹%\s]/g, "");
   const n = Number(cleaned);
   if (!Number.isFinite(n) || n < 0) return { value: "", valid: false };
   if (isPercent) {
     if (n > 100) return { value: "", valid: false };
-    // Treat '0' / '0.00' as omitted (AMC did not supply percentage)
     return { value: n === 0 ? "" : String(Number(n.toFixed(2))), valid: true };
   }
   return { value: String(n), valid: true };
@@ -125,13 +128,11 @@ function step(number) {
 }
 
 function value(row, key) {
-  // Return the selected static company value instead of reading from a mapped column
   if (key === "company") return state.company;
   return state.mapping[key] ? cleanValue(row[state.mapping[key]]) : "";
 }
 
 function mapHeaders(headers) {
-  // Skip auto-mapping for "company" since it uses a fixed dropdown
   return Object.fromEntries(
     fields
       .filter(([key]) => key !== "company")
@@ -250,33 +251,83 @@ function identifier(row, key) {
   return key === "pan" ? raw.toUpperCase().replace(/\s/g, "") : raw.toUpperCase().replace(/\s+/g, "");
 }
 
+/**
+ * Separates client identity from investment positions:
+ *  - Same PAN/UCC across multiple AMCs, folios, or schemes is ALLOWED (grouped into 1 Client ID).
+ *  - Blocks only REAL conflicts:
+ *      1) Exact duplicate investment position in the same batch: (clientKey, AMC, folio_base, scheme, option)
+ *      2) Conflicting UCC <-> PAN mapping inside the same batch
+ *  - Same PAN with slightly different investor name spelling is surfaced as a non-blocking warning.
+ */
 function detectBatchMatches(records) {
-  const byIdentifier = new Map();
+  const uccToPans = new Map();
+  const panToUccs = new Map();
+  const panToNames = new Map();
+  const positionCounts = new Map();
+
   records.forEach(record => {
-    ["client_id", "client_ucc", "pan"].forEach(key => {
-      const id = identifier(record.row, key);
-      if (id) {
-        const bucket = `${key}:${id}`;
-        if (!byIdentifier.has(bucket)) byIdentifier.set(bucket, []);
-        byIdentifier.get(bucket).push(record);
-      }
-    });
+    const pan = identifier(record.row, "pan");
+    const ucc = identifier(record.row, "client_ucc");
+    const nameNorm = value(record.row, "client_name").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+    const amc = value(record.row, "amc").toUpperCase().replace(/\s+/g, " ").trim();
+    const folio = normalizeFolioBase(value(record.row, "folio_no"));
+    const scheme = value(record.row, "scheme").toUpperCase().replace(/\s+/g, " ").trim();
+    const option = value(record.row, "option").toUpperCase().trim();
+
+    if (ucc && pan) {
+      if (!uccToPans.has(ucc)) uccToPans.set(ucc, new Set());
+      uccToPans.get(ucc).add(pan);
+      if (!panToUccs.has(pan)) panToUccs.set(pan, new Set());
+      panToUccs.get(pan).add(ucc);
+    }
+    if (pan && nameNorm) {
+      if (!panToNames.has(pan)) panToNames.set(pan, new Set());
+      panToNames.get(pan).add(nameNorm);
+    }
+
+    const clientKey = pan || ucc || nameNorm;
+    if (clientKey && (folio || scheme)) {
+      const posKey = `${clientKey}|${amc}|${folio}|${scheme}|${option}`;
+      positionCounts.set(posKey, (positionCounts.get(posKey) || 0) + 1);
+    }
   });
+
   records.forEach(record => {
     const issues = [];
-    ["client_id", "client_ucc", "pan"].forEach(key => {
-      const id = identifier(record.row, key);
-      if (id && byIdentifier.get(`${key}:${id}`)?.length > 1) issues.push(`${key} repeats in this batch`);
-    });
-    const ucc = identifier(record.row, "client_ucc");
+    const warnings = [];
     const pan = identifier(record.row, "pan");
-    if (ucc && pan) {
-      const uccRows = byIdentifier.get(`client_ucc:${ucc}`) || [];
-      const panRows = byIdentifier.get(`pan:${pan}`) || [];
-      if (uccRows.some(item => identifier(item.row, "pan") && identifier(item.row, "pan") !== pan) || panRows.some(item => identifier(item.row, "client_ucc") && identifier(item.row, "client_ucc") !== ucc)) issues.push("UCC and PAN identify conflicting records");
+    const ucc = identifier(record.row, "client_ucc");
+    const nameNorm = value(record.row, "client_name").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+    const amc = value(record.row, "amc").toUpperCase().replace(/\s+/g, " ").trim();
+    const folio = normalizeFolioBase(value(record.row, "folio_no"));
+    const scheme = value(record.row, "scheme").toUpperCase().replace(/\s+/g, " ").trim();
+    const option = value(record.row, "option").toUpperCase().trim();
+
+    // 1. Real UCC <-> PAN conflict
+    if (ucc && (uccToPans.get(ucc)?.size || 0) > 1) {
+      issues.push("UCC maps to multiple different PANs in this batch");
     }
+    if (pan && (panToUccs.get(pan)?.size || 0) > 1) {
+      issues.push("PAN maps to multiple different UCCs in this batch");
+    }
+
+    // 2. Real exact duplicate investment position
+    const clientKey = pan || ucc || nameNorm;
+    if (clientKey && (folio || scheme)) {
+      const posKey = `${clientKey}|${amc}|${folio}|${scheme}|${option}`;
+      if ((positionCounts.get(posKey) || 0) > 1) {
+        issues.push("Exact duplicate investment position (same client, AMC, folio, scheme & option)");
+      }
+    }
+
+    // 3. Non-blocking notice for same PAN with multiple name spellings
+    if (pan && (panToNames.get(pan)?.size || 0) > 1) {
+      warnings.push("Same PAN appears under multiple name spellings (will link to 1 canonical Client ID)");
+    }
+
     record.matchIssues = issues;
-    record.matchStatus = issues.length ? "MANUAL_REVIEW" : "NEW_OR_UNMATCHED";
+    record.matchWarnings = warnings;
+    record.matchStatus = issues.length ? "MANUAL_REVIEW" : "PENDING";
   });
 }
 
@@ -318,7 +369,7 @@ async function commitImport() {
   const invalid = state.lastRecords.filter(r => r.issues.length).length;
   const manual = state.lastRecords.filter(r => r.matchStatus === "MANUAL_REVIEW").length;
   if (!state.lastRecords.length || invalid > 0 || manual > 0) {
-    $("#import-readiness").textContent = manual > 0 ? "Resolve all duplicate or ambiguous matches before importing." : "Resolve all validation issues before importing.";
+    $("#import-readiness").textContent = manual > 0 ? "Resolve all duplicate or conflicting matches before importing." : "Resolve all validation issues before importing.";
     return;
   }
 
@@ -365,22 +416,27 @@ function review() {
   const valid = records.filter(record => !record.issues.length).length;
   const invalid = records.length - valid;
   const manual = records.filter(record => record.matchStatus === "MANUAL_REVIEW").length;
+  const uniquePans = new Set(records.map(r => identifier(r.row, "pan")).filter(Boolean)).size;
 
   step(5);
   $("#review-panel").hidden = false;
   $("#review-summary").innerHTML = [["Extracted", records.length], ["Valid", valid], ["Invalid", invalid], ["Manual review", manual]].map(([label, count]) => `<div class="stat-card"><strong>${count}</strong><span>${label}</span></div>`).join("");
-  const issues = records.flatMap(record => [...record.issues, ...(record.matchIssues || [])].map(issue => `<p class="notice">Row ${record.line}: ${esc(issue)}</p>`));
-  $("#validation-issues").innerHTML = issues.slice(0, 50).join("") || "<p class=\"notice\">No validation or duplicate conflicts found. Existing-client matching is performed server-side by Client ID, UCC, then PAN; names are never used for automatic matching.</p>";
+  const notices = records.flatMap(record => [
+    ...record.issues.map(issue => `<p class="notice">Row ${record.line}: ${esc(issue)}</p>`),
+    ...(record.matchIssues || []).map(issue => `<p class="notice">Row ${record.line}: ${esc(issue)}</p>`),
+    ...(record.matchWarnings || []).map(warn => `<p class="notice">Row ${record.line} (info): ${esc(warn)}</p>`)
+  ]);
+  $("#validation-issues").innerHTML = notices.slice(0, 50).join("") || `<p class="notice">No blocking validation or duplicate position errors found (${uniquePans} unique PAN(s) detected). Repeated PANs across different AMCs/folios are grouped under 1 permanent Client ID during import.</p>`;
   const cols = ["client_name", "company", "client_ucc", "pan", "folio_no", "amc", "scheme", "current_value"];
   $("#preview-head").innerHTML = `<tr>${cols.map(key => `<th>${fields.find(field => field[0] === key)[1]}</th>`).join("")}<th>Result</th></tr>`;
   $("#preview-body").innerHTML = records.slice(0, 50).map(record => `<tr>${cols.map(key => `<td>${esc(value(record.row, key))}</td>`).join("")}<td>${record.issues.length ? "Invalid" : record.matchStatus === "MANUAL_REVIEW" ? "Manual review" : "Ready"}</td></tr>`).join("");
 
   wireImportButton();
   if (records.length > 0 && invalid === 0 && manual === 0) {
-    $("#import-readiness").textContent = `Ready to import ${valid} validated record(s) via the secure server transaction.`;
+    $("#import-readiness").textContent = `Ready to import ${valid} validated record(s) across ${uniquePans || "matched"} investor(s) via the secure server transaction.`;
     setImportButtonState(true, "Import reviewed records");
   } else {
-    $("#import-readiness").textContent = `${invalid + manual} row(s) need attention before importing (${manual} duplicate/ambiguous).`;
+    $("#import-readiness").textContent = `${invalid + manual} row(s) need attention before importing (${manual} duplicate/conflicting).`;
     setImportButtonState(false, "Import reviewed records");
   }
 }
