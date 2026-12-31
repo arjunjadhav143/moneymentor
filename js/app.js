@@ -1020,7 +1020,7 @@ async function investmentsView() {
   const [clientsRes, snapsRes, invRes] = await Promise.all([
     c.from("clients").select("id,full_name,status,client_ucc,company").order("full_name", { ascending: true }),
     c.from("client_aum_snapshots").select("client_id,as_of_date,equity_value,debt_value,hybrid_value,total_value").order("as_of_date", { ascending: false }).limit(2000),
-    c.from("client_investments").select("client_id,current_value").limit(5000)
+    c.from("client_investments").select("id,client_id,amc,folio_number,scheme,scheme_option,balance_units,current_value,as_of_date,folio_status").order("current_value", { ascending: false }).limit(5000)
   ]);
 
   const failure = [clientsRes, snapsRes, invRes].find(r => r.error);
@@ -1034,6 +1034,7 @@ async function investmentsView() {
     }
   }
 
+  const clientNameMap = new Map((clientsRes.data || []).map(cl => [cl.id, cl.full_name || "Unnamed Client"]));
   const holdingsSumByClient = new Map();
   const holdingsCountByClient = new Map();
   for (const inv of invRes.data || []) {
@@ -1042,6 +1043,12 @@ async function investmentsView() {
   }
 
   const term = q.trim().toLowerCase();
+  const holdingsRows = (invRes.data || []).filter(inv => {
+    if (!term) return true;
+    const clientName = clientNameMap.get(inv.client_id) || "";
+    return [clientName, inv.amc, inv.folio_number, inv.scheme, inv.scheme_option, inv.folio_status]
+      .some(v => String(v || "").toLowerCase().includes(term));
+  });
   const rows = (clientsRes.data || [])
     .map(client => {
       const snap = latestByClient.get(client.id);
@@ -1142,6 +1149,60 @@ async function investmentsView() {
             </table>
           `
           : `<div class="empty">No investor records found.</div>`
+      }
+    </div>
+
+    <div class="card table-card" style="margin-top:20px;">
+      <div class="table-tools" style="justify-content:space-between;">
+        <div>
+          <h3 style="margin:0;font-size:16px;">Client Investments (Folio &amp; Scheme Holdings)</h3>
+          <span class="metric">${holdingsRows.length} holding(s)</span>
+        </div>
+        <button class="button" data-add="client_investments">+ Add Holding</button>
+      </div>
+
+      ${
+        holdingsRows.length
+          ? `
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>AMC</th>
+                  <th>Folio</th>
+                  <th>Scheme</th>
+                  <th>Units</th>
+                  <th>Current Value</th>
+                  <th>As Of</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${holdingsRows.map(inv => `
+                  <tr>
+                    <td>
+                      <button type="button" class="link-btn" style="padding:0;font-weight:600;text-align:left;" data-open-client="${esc(inv.client_id)}">
+                        ${esc(clientNameMap.get(inv.client_id) || "View Client")}
+                      </button>
+                    </td>
+                    <td>${esc(inv.amc || "—")}</td>
+                    <td>${esc(inv.folio_number || "—")}</td>
+                    <td>${esc(inv.scheme || "—")}</td>
+                    <td>${fmtUnits(inv.balance_units)}</td>
+                    <td><strong>${money(inv.current_value)}</strong></td>
+                    <td>${dateKey(inv.as_of_date)}</td>
+                    <td><span class="badge ${esc(inv.folio_status || "Active")}">${esc(inv.folio_status || "Active")}</span></td>
+                    <td>
+                      <button class="action" data-edit="${esc(inv.id)}" data-table="client_investments">Edit</button>
+                      <button class="action" data-delete="${esc(inv.id)}" data-table="client_investments">Delete</button>
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          `
+          : `<div class="empty">No client investment holdings found.</div>`
       }
     </div>
   `);
