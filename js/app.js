@@ -1012,6 +1012,143 @@ async function communicationsCenter() {
 
 
 /* =========================================================
+   INVESTMENTS / INVESTOR AUM SUMMARY TAB
+   ========================================================= */
+
+async function investmentsView() {
+  const c = await db();
+  const [clientsRes, snapsRes, invRes] = await Promise.all([
+    c.from("clients").select("id,full_name,status,client_ucc,company").order("full_name", { ascending: true }),
+    c.from("client_aum_snapshots").select("client_id,as_of_date,equity_value,debt_value,hybrid_value,total_value").order("as_of_date", { ascending: false }).limit(2000),
+    c.from("client_investments").select("client_id,current_value").limit(5000)
+  ]);
+
+  const failure = [clientsRes, snapsRes, invRes].find(r => r.error);
+  if (failure) throw failure.error;
+
+  const latestByClient = new Map();
+  for (const s of snapsRes.data || []) {
+    const prev = latestByClient.get(s.client_id);
+    if (!prev || String(s.as_of_date || "") > String(prev.as_of_date || "")) {
+      latestByClient.set(s.client_id, s);
+    }
+  }
+
+  const holdingsSumByClient = new Map();
+  const holdingsCountByClient = new Map();
+  for (const inv of invRes.data || []) {
+    holdingsSumByClient.set(inv.client_id, (holdingsSumByClient.get(inv.client_id) || 0) + Number(inv.current_value || 0));
+    holdingsCountByClient.set(inv.client_id, (holdingsCountByClient.get(inv.client_id) || 0) + 1);
+  }
+
+  const term = q.trim().toLowerCase();
+  const rows = (clientsRes.data || [])
+    .map(client => {
+      const snap = latestByClient.get(client.id);
+      const equity = Number(snap?.equity_value || 0);
+      const debt = Number(snap?.debt_value || 0);
+      const hybrid = Number(snap?.hybrid_value || 0);
+      const total = snap ? Number(snap.total_value || 0) : Number(holdingsSumByClient.get(client.id) || 0);
+      return {
+        id: client.id,
+        full_name: client.full_name || "Unnamed Client",
+        status: client.status || "Active",
+        as_of_date: snap?.as_of_date || null,
+        holdings_count: holdingsCountByClient.get(client.id) || 0,
+        equity,
+        debt,
+        hybrid,
+        total
+      };
+    })
+    .filter(r => !term || r.full_name.toLowerCase().includes(term))
+    .sort((a, b) => b.total - a.total || a.full_name.localeCompare(b.full_name));
+
+  const totals = rows.reduce(
+    (acc, r) => ({
+      equity: acc.equity + r.equity,
+      debt: acc.debt + r.debt,
+      hybrid: acc.hybrid + r.hybrid,
+      total: acc.total + r.total
+    }),
+    { equity: 0, debt: 0, hybrid: 0, total: 0 }
+  );
+
+  const latestDate = rows.map(r => r.as_of_date).filter(Boolean).sort().pop() || null;
+
+  return shell(`
+    <div class="page-head">
+      <div>
+        <h1>Investments</h1>
+        <p>Investor-wise AUM breakdown across Equity, Debt, and Hybrid${latestDate ? ` · As on ${dateKey(latestDate)}` : ""}.</p>
+      </div>
+      <button class="button" data-add="client_investments">Add Investment</button>
+    </div>
+
+    <div class="grid" style="margin-bottom:18px;">
+      <div class="card"><div class="metric">Equity</div><div class="number money-number">${money(totals.equity)}</div></div>
+      <div class="card"><div class="metric">Debt</div><div class="number money-number">${money(totals.debt)}</div></div>
+      <div class="card"><div class="metric">Hybrid</div><div class="number money-number">${money(totals.hybrid)}</div></div>
+      <div class="card"><div class="metric">Total AUM</div><div class="number money-number">${money(totals.total)}</div></div>
+    </div>
+
+    <div class="card table-card">
+      <div class="table-tools">
+        <span class="metric">${rows.length} investor(s)</span>
+      </div>
+
+      ${
+        rows.length
+          ? `
+            <table>
+              <thead>
+                <tr>
+                  <th>Clients</th>
+                  <th>Equity</th>
+                  <th>Debt</th>
+                  <th>Hybrid</th>
+                  <th>Total</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(r => `
+                  <tr data-open-client="${esc(r.id)}" class="client-row" tabindex="0" role="link" title="Open ${esc(r.full_name)} portfolio">
+                    <td>
+                      <button type="button" class="link-btn" style="padding:0;font-weight:600;text-align:left;" data-open-client="${esc(r.id)}">
+                        ${esc(r.full_name)}
+                      </button>
+                    </td>
+                    <td>${money(r.equity)}</td>
+                    <td>${money(r.debt)}</td>
+                    <td>${money(r.hybrid)}</td>
+                    <td><strong>${money(r.total)}</strong></td>
+                    <td>
+                      <button class="action" data-open-client="${esc(r.id)}">Portfolio (${r.holdings_count})</button>
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td><strong>Total</strong></td>
+                  <td><strong>${money(totals.equity)}</strong></td>
+                  <td><strong>${money(totals.debt)}</strong></td>
+                  <td><strong>${money(totals.hybrid)}</strong></td>
+                  <td><strong>${money(totals.total)}</strong></td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          `
+          : `<div class="empty">No investor records found.</div>`
+      }
+    </div>
+  `);
+}
+
+
+/* =========================================================
    LIST VIEW
    ========================================================= */
 
@@ -1674,6 +1811,7 @@ async function render() {
     const content =
       active === "dashboard" ? await dashboard()
       : active === "client_portfolio" && selectedClientId ? await clientPortfolio(selectedClientId)
+      : active === "investments" ? await investmentsView()
       : active === "communications" ? await communicationsCenter()
       : modules[active] ? await list(modules[active])
       : active === "settings" ? settings()
