@@ -331,6 +331,69 @@ function detectBatchMatches(records) {
   });
 }
 
+function isAumSummaryRecord(record) {
+  const hasAum = Boolean(value(record.row, "equity") || value(record.row, "debt") || value(record.row, "hybrid") || value(record.row, "total"));
+  const hasPan = Boolean(identifier(record.row, "pan"));
+  const hasUcc = Boolean(identifier(record.row, "client_ucc"));
+  const hasScheme = Boolean(value(record.row, "scheme") || value(record.row, "balance_units") || value(record.row, "current_value"));
+  return hasAum && !hasPan && !hasUcc && !hasScheme;
+}
+
+function normNameKey(name) {
+  return String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+async function loadExistingClients() {
+  try {
+    const client = await db();
+    const { data, error } = await client
+      .from("clients")
+      .select("id, full_name, client_ucc")
+      .order("full_name", { ascending: true });
+    if (error) {
+      console.warn("Could not load clients for AUM matching:", error.message);
+      return [];
+    }
+    return data || [];
+  } catch (err) {
+    console.warn("Could not load clients for AUM matching:", err);
+    return [];
+  }
+}
+
+function updateReadinessUI() {
+  const records = state.lastRecords || [];
+  const invalid = records.filter(r => r.issues.length).length;
+  const manual = records.filter(r => r.matchStatus === "MANUAL_REVIEW").length;
+  const unconfirmedAum = records.filter(r => r.isAum && !r.confirmedClientId).length;
+  const uniquePans = new Set(records.map(r => identifier(r.row, "pan")).filter(Boolean)).size;
+
+  const summary = $("#review-summary");
+  if (summary) {
+    const valid = records.length - invalid;
+    summary.innerHTML = [
+      ["Extracted", records.length],
+      ["Valid", valid],
+      ["Invalid", invalid],
+      ["Needs confirm", manual + unconfirmedAum]
+    ].map(([label, count]) => `<div class="stat-card"><strong>${count}</strong><span>${label}</span></div>`).join("");
+  }
+
+  if (records.length > 0 && invalid === 0 && manual === 0 && unconfirmedAum === 0) {
+    const aumCount = records.filter(r => r.isAum).length;
+    $("#import-readiness").textContent = aumCount
+      ? `Ready to import ${records.length} confirmed AUM snapshot(s).`
+      : `Ready to import ${records.length} validated record(s) across ${uniquePans || "matched"} investor(s) via the secure server transaction.`;
+    setImportButtonState(true, "Import reviewed records");
+  } else if (unconfirmedAum > 0) {
+    $("#import-readiness").textContent = `${unconfirmedAum} AUM row(s) need explicit client confirmation before importing.`;
+    setImportButtonState(false, "Import reviewed records");
+  } else {
+    $("#import-readiness").textContent = `${invalid + manual} row(s) need attention before importing (${manual} duplicate/conflicting).`;
+    setImportButtonState(false, "Import reviewed records");
+  }
+}
+
 function buildCommitPayload(records) {
   return {
     source_name: state.active?.name || "uploaded-sheet",
@@ -357,7 +420,9 @@ function buildCommitPayload(records) {
         source_row_number: record.line,
         raw_data: record.row,
         normalized_data: normalized,
-        match_status: record.matchStatus,
+        matched_client_id: record.confirmedClientId || null,
+        match_method: record.confirmedClientId ? "MANUAL" : null,
+        match_status: record.confirmedClientId ? "MATCHED_CLIENT" : record.matchStatus,
         match_issues: record.matchIssues || []
       };
     })
@@ -368,8 +433,13 @@ async function commitImport() {
   if (state.isImporting) return;
   const invalid = state.lastRecords.filter(r => r.issues.length).length;
   const manual = state.lastRecords.filter(r => r.matchStatus === "MANUAL_REVIEW").length;
-  if (!state.lastRecords.length || invalid > 0 || manual > 0) {
-    $("#import-readiness").textContent = manual > 0 ? "Resolve all duplicate or conflicting matches before importing." : "Resolve all validation issues before importing.";
+  const unconfirmedAum = state.lastRecords.filter(r => r.isAum && !r.confirmedClientId).length;
+  if (!state.lastRecords.length || invalid > 0 || manual > 0 || unconfirmedAum > 0) {
+    $("#import-readiness").textContent = unconfirmedAum > 0
+      ? `Select and confirm the matching client for all ${unconfirmedAum} AUM row(s) before importing.`
+      : manual > 0
+        ? "Resolve all duplicate or conflicting matches before importing."
+        : "Resolve all validation issues before importing.";
     return;
   }
 
@@ -409,36 +479,117 @@ function wireImportButton() {
   if (btn) btn.onclick = commitImport;
 }
 
-function review() {
-  const records = state.active.rows.map((row, index) => ({ row, line: index + 2, issues: validate(row) }));
+async function review() {
+  const records = state.active.rows.map((row, index) => ({
+    row,
+    line: index + 2,
+    issues: validate(row),
+    confirmedClientId: null,
+    suggestedClientId: null
+  }));
+  records.forEach(r => { r.isAum = isAumSummaryRecord(r); });
   detectBatchMatches(records);
+  const hasAumRows = records.some(r => r.isAum);
+
+  let existingClients = [];
+  if (hasAumRows) {
+    existingClients = await loadExistingClients();
+    state.existingClients = existingClients;
+    const byName = new Map();
+    for (const c of existingClients) {
+      const k = normNameKey(c.full_name);
+      if (!k) continue;
+      const list = byName.get(k) || [];
+      list.push(c);
+      byName.set(k, list);
+    }
+    records.forEach(r => {
+      if (!r.isAum) return;
+      const matches = byName.get(normNameKey(value(r.row, "client_name"))) || [];
+      if (matches.length === 1) r.suggestedClientId = matches[0].id;
+    });
+  }
+
   state.lastRecords = records;
-  const valid = records.filter(record => !record.issues.length).length;
-  const invalid = records.length - valid;
-  const manual = records.filter(record => record.matchStatus === "MANUAL_REVIEW").length;
   const uniquePans = new Set(records.map(r => identifier(r.row, "pan")).filter(Boolean)).size;
 
   step(5);
   $("#review-panel").hidden = false;
-  $("#review-summary").innerHTML = [["Extracted", records.length], ["Valid", valid], ["Invalid", invalid], ["Manual review", manual]].map(([label, count]) => `<div class="stat-card"><strong>${count}</strong><span>${label}</span></div>`).join("");
+
   const notices = records.flatMap(record => [
     ...record.issues.map(issue => `<p class="notice">Row ${record.line}: ${esc(issue)}</p>`),
     ...(record.matchIssues || []).map(issue => `<p class="notice">Row ${record.line}: ${esc(issue)}</p>`),
     ...(record.matchWarnings || []).map(warn => `<p class="notice">Row ${record.line} (info): ${esc(warn)}</p>`)
   ]);
-  $("#validation-issues").innerHTML = notices.slice(0, 50).join("") || `<p class="notice">No blocking validation or duplicate position errors found (${uniquePans} unique PAN(s) detected). Repeated PANs across different AMCs/folios are grouped under 1 permanent Client ID during import.</p>`;
-  const cols = ["client_name", "company", "client_ucc", "pan", "folio_no", "amc", "scheme", "current_value"];
-  $("#preview-head").innerHTML = `<tr>${cols.map(key => `<th>${fields.find(field => field[0] === key)[1]}</th>`).join("")}<th>Result</th></tr>`;
-  $("#preview-body").innerHTML = records.slice(0, 50).map(record => `<tr>${cols.map(key => `<td>${esc(value(record.row, key))}</td>`).join("")}<td>${record.issues.length ? "Invalid" : record.matchStatus === "MANUAL_REVIEW" ? "Manual review" : "Ready"}</td></tr>`).join("");
+
+  const aumBanner = hasAumRows
+    ? `<div class="notice" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+         <span><strong>AUM Report matching required:</strong> These rows have no PAN or UCC. Verify each client below, or click to confirm exact name suggestions.</span>
+         <button type="button" class="button ghost" id="confirm-suggested-aum">Confirm suggested matches</button>
+       </div>`
+    : "";
+
+  $("#validation-issues").innerHTML = aumBanner + (notices.slice(0, 50).join("") || (hasAumRows
+    ? ""
+    : `<p class="notice">No blocking validation or duplicate position errors found (${uniquePans} unique PAN(s) detected). Repeated PANs across different AMCs/folios are grouped under 1 permanent Client ID during import.</p>`));
+
+  if (hasAumRows) {
+    const cols = ["client_name", "equity", "debt", "hybrid", "total"];
+    const optionsHtml = existingClients.map(c =>
+      `<option value="${esc(c.id)}">${esc(c.full_name)}${c.client_ucc ? ` (${esc(c.client_ucc)})` : ""}</option>`
+    ).join("");
+    $("#preview-head").innerHTML = `<tr>${cols.map(key => `<th>${fields.find(field => field[0] === key)[1]}</th>`).join("")}<th>Matched Client</th><th>Result</th></tr>`;
+    $("#preview-body").innerHTML = records.map((record, idx) => {
+      const selected = record.confirmedClientId || record.suggestedClientId || "";
+      const selectOpts = `<option value="">-- Select client --</option>` + existingClients.map(c =>
+        `<option value="${esc(c.id)}" ${c.id === selected ? "selected" : ""}>${esc(c.full_name)}${c.client_ucc ? ` (${esc(c.client_ucc)})` : ""}</option>`
+      ).join("");
+      const statusText = record.issues.length ? "Invalid"
+        : record.confirmedClientId ? "Confirmed"
+        : record.suggestedClientId ? "Suggested"
+        : "Needs match";
+      return `<tr>
+        ${cols.map(key => `<td>${esc(value(record.row, key))}</td>`).join("")}
+        <td><select data-aum-idx="${idx}" style="min-width:200px;">${selectOpts}</select></td>
+        <td data-aum-status="${idx}">${statusText}</td>
+      </tr>`;
+    }).join("");
+
+    document.querySelectorAll("[data-aum-idx]").forEach(sel => {
+      sel.onchange = () => {
+        const idx = Number(sel.dataset.aumIdx);
+        const rec = state.lastRecords[idx];
+        rec.confirmedClientId = sel.value || null;
+        const statusCell = document.querySelector(`[data-aum-status="${idx}"]`);
+        if (statusCell) statusCell.textContent = rec.confirmedClientId ? "Confirmed" : "Needs match";
+        updateReadinessUI();
+      };
+    });
+
+    const confirmAllBtn = document.querySelector("#confirm-suggested-aum");
+    if (confirmAllBtn) {
+      confirmAllBtn.onclick = () => {
+        state.lastRecords.forEach((rec, idx) => {
+          if (!rec.isAum) return;
+          const sel = document.querySelector(`[data-aum-idx="${idx}"]`);
+          const chosen = sel?.value || rec.suggestedClientId || null;
+          if (chosen) {
+            rec.confirmedClientId = chosen;
+            const statusCell = document.querySelector(`[data-aum-status="${idx}"]`);
+            if (statusCell) statusCell.textContent = "Confirmed";
+          }
+        });
+        updateReadinessUI();
+      };
+    }
+  } else {
+    const cols = ["client_name", "company", "client_ucc", "pan", "folio_no", "amc", "scheme", "current_value"];
+    $("#preview-head").innerHTML = `<tr>${cols.map(key => `<th>${fields.find(field => field[0] === key)[1]}</th>`).join("")}<th>Result</th></tr>`;
+    $("#preview-body").innerHTML = records.slice(0, 50).map(record => `<tr>${cols.map(key => `<td>${esc(value(record.row, key))}</td>`).join("")}<td>${record.issues.length ? "Invalid" : record.matchStatus === "MANUAL_REVIEW" ? "Manual review" : "Ready"}</td></tr>`).join("");
+  }
 
   wireImportButton();
-  if (records.length > 0 && invalid === 0 && manual === 0) {
-    $("#import-readiness").textContent = `Ready to import ${valid} validated record(s) across ${uniquePans || "matched"} investor(s) via the secure server transaction.`;
-    setImportButtonState(true, "Import reviewed records");
-  } else {
-    $("#import-readiness").textContent = `${invalid + manual} row(s) need attention before importing (${manual} duplicate/conflicting).`;
-    setImportButtonState(false, "Import reviewed records");
-  }
+  updateReadinessUI();
 }
 
 $("#file-input").onchange = event => files(event.target.files);

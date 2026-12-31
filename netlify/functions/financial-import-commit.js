@@ -294,12 +294,22 @@ export async function handler(event) {
       company
     );
     const isUnknown = normalizedData.format === "UNKNOWN";
+    const rawMatchedId = cleanText(item.matched_client_id);
+    const uuidOk = rawMatchedId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawMatchedId);
+    const matchedClientId = uuidOk ? rawMatchedId : null;
+    const matchMethod = matchedClientId
+      ? (["UUID", "UCC", "PAN", "FOLIO", "MANUAL", "NEW_CLIENT"].includes(cleanText(item.match_method))
+          ? cleanText(item.match_method)
+          : "MANUAL")
+      : null;
     return {
       import_job_id: importJobId,
       source_row_number: rowNumber,
       raw_data: item.raw_data || {},
       normalized_data: normalizedData,
-      match_status: isUnknown ? "INVALID" : "PENDING",
+      matched_client_id: matchedClientId,
+      match_method: matchMethod,
+      match_status: isUnknown ? "INVALID" : matchedClientId ? "MATCHED_CLIENT" : "PENDING",
       validation_errors: isUnknown ? ["UNSUPPORTED_ROW_FORMAT"] : [],
       validation_warnings: [],
     };
