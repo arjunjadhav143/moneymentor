@@ -420,9 +420,9 @@ function buildCommitPayload(records) {
         source_row_number: record.line,
         raw_data: record.row,
         normalized_data: normalized,
-        matched_client_id: record.confirmedClientId || null,
-        match_method: record.confirmedClientId ? "MANUAL" : null,
-        match_status: record.confirmedClientId ? "MATCHED_CLIENT" : record.matchStatus,
+        matched_client_id: record.confirmedClientId && record.confirmedClientId !== "__NEW__" ? record.confirmedClientId : null,
+        match_method: record.confirmedClientId === "__NEW__" ? "NEW_CLIENT" : record.confirmedClientId ? "MANUAL" : null,
+        match_status: record.confirmedClientId === "__NEW__" ? "NEW_CLIENT" : record.confirmedClientId ? "MATCHED_CLIENT" : record.matchStatus,
         match_issues: record.matchIssues || []
       };
     })
@@ -524,8 +524,11 @@ async function review() {
 
   const aumBanner = hasAumRows
     ? `<div class="notice" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-         <span><strong>AUM Report matching required:</strong> These rows have no PAN or UCC. Verify each client below, or click to confirm exact name suggestions.</span>
-         <button type="button" class="button ghost" id="confirm-suggested-aum">Confirm suggested matches</button>
+         <span><strong>AUM Report matching required:</strong> Verify each client below. Unmatched names can be added as new clients.</span>
+         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+           <button type="button" class="button ghost" id="confirm-suggested-aum">Confirm suggested matches</button>
+           <button type="button" class="button ghost" id="create-new-unmatched-aum">Add unmatched as new clients</button>
+         </div>
        </div>`
     : "";
 
@@ -541,10 +544,13 @@ async function review() {
     $("#preview-head").innerHTML = `<tr>${cols.map(key => `<th>${fields.find(field => field[0] === key)[1]}</th>`).join("")}<th>Matched Client</th><th>Result</th></tr>`;
     $("#preview-body").innerHTML = records.map((record, idx) => {
       const selected = record.confirmedClientId || record.suggestedClientId || "";
-      const selectOpts = `<option value="">-- Select client --</option>` + existingClients.map(c =>
-        `<option value="${esc(c.id)}" ${c.id === selected ? "selected" : ""}>${esc(c.full_name)}${c.client_ucc ? ` (${esc(c.client_ucc)})` : ""}</option>`
-      ).join("");
+      const selectOpts = `<option value="">-- Select client --</option>`
+        + `<option value="__NEW__" ${selected === "__NEW__" ? "selected" : ""}>+ Create new client</option>`
+        + existingClients.map(c =>
+          `<option value="${esc(c.id)}" ${c.id === selected ? "selected" : ""}>${esc(c.full_name)}${c.client_ucc ? ` (${esc(c.client_ucc)})` : ""}</option>`
+        ).join("");
       const statusText = record.issues.length ? "Invalid"
+        : record.confirmedClientId === "__NEW__" ? "New client"
         : record.confirmedClientId ? "Confirmed"
         : record.suggestedClientId ? "Suggested"
         : "Needs match";
@@ -561,7 +567,7 @@ async function review() {
         const rec = state.lastRecords[idx];
         rec.confirmedClientId = sel.value || null;
         const statusCell = document.querySelector(`[data-aum-status="${idx}"]`);
-        if (statusCell) statusCell.textContent = rec.confirmedClientId ? "Confirmed" : "Needs match";
+        if (statusCell) statusCell.textContent = rec.confirmedClientId === "__NEW__" ? "New client" : rec.confirmedClientId ? "Confirmed" : "Needs match";
         updateReadinessUI();
       };
     });
@@ -578,6 +584,21 @@ async function review() {
             const statusCell = document.querySelector(`[data-aum-status="${idx}"]`);
             if (statusCell) statusCell.textContent = "Confirmed";
           }
+        });
+        updateReadinessUI();
+      };
+    }
+
+    const createNewBtn = document.querySelector("#create-new-unmatched-aum");
+    if (createNewBtn) {
+      createNewBtn.onclick = () => {
+        state.lastRecords.forEach((rec, idx) => {
+          if (!rec.isAum || rec.confirmedClientId || rec.suggestedClientId) return;
+          rec.confirmedClientId = "__NEW__";
+          const sel = document.querySelector(`[data-aum-idx="${idx}"]`);
+          if (sel) sel.value = "__NEW__";
+          const statusCell = document.querySelector(`[data-aum-status="${idx}"]`);
+          if (statusCell) statusCell.textContent = "New client";
         });
         updateReadinessUI();
       };

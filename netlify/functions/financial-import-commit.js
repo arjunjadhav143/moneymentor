@@ -297,11 +297,15 @@ export async function handler(event) {
     const rawMatchedId = cleanText(item.matched_client_id);
     const uuidOk = rawMatchedId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawMatchedId);
     const matchedClientId = uuidOk ? rawMatchedId : null;
+    const requestedMethod = cleanText(item.match_method);
+    const isExplicitNewClient = !matchedClientId && requestedMethod === "NEW_CLIENT";
     const matchMethod = matchedClientId
-      ? (["UUID", "UCC", "PAN", "FOLIO", "MANUAL", "NEW_CLIENT"].includes(cleanText(item.match_method))
-          ? cleanText(item.match_method)
+      ? (["UUID", "UCC", "PAN", "FOLIO", "MANUAL", "NEW_CLIENT"].includes(requestedMethod)
+          ? requestedMethod
           : "MANUAL")
-      : null;
+      : isExplicitNewClient
+        ? "NEW_CLIENT"
+        : null;
     return {
       import_job_id: importJobId,
       source_row_number: rowNumber,
@@ -309,7 +313,13 @@ export async function handler(event) {
       normalized_data: normalizedData,
       matched_client_id: matchedClientId,
       match_method: matchMethod,
-      match_status: isUnknown ? "INVALID" : matchedClientId ? "MATCHED_CLIENT" : "PENDING",
+      match_status: isUnknown
+        ? "INVALID"
+        : matchedClientId
+          ? "MATCHED_CLIENT"
+          : isExplicitNewClient
+            ? "NEW_CLIENT"
+            : "PENDING",
       validation_errors: isUnknown ? ["UNSUPPORTED_ROW_FORMAT"] : [],
       validation_warnings: [],
     };
